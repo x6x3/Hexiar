@@ -3,6 +3,7 @@ final class StVC: Sub, UITextFieldDelegate {
     private let stk = UIStackView()
     private let s = Cfg.sh
     private let ivls: [Double] = [0.05, 0.1, 0.25, 0.5, 1.0]
+    private let asis = [5, 10, 15, 30, 60]
     private let enc = UIStackView()
     private let egr = UIStackView()
     private let inf = UILabel()
@@ -37,6 +38,10 @@ final class StVC: Sub, UITextFieldDelegate {
         stk.addArrangedSubview(swr("Deep scan", "Play: scan classes while recording", s.deep) { [s] in s.deep = $0 })
         stk.addArrangedSubview(sgr("Recording interval", "Seconds between samples", ivls.map { "\($0)s" },
                                             ivls.firstIndex(of: s.ivl) ?? 1) { [s, ivls] in s.ivl = ivls[$0] })
+        stk.addArrangedSubview(swr("Lite mode", "Play: light capture, fewer scans, view diffs on a budget", s.lit) { [s] in s.lit = $0 })
+        stk.addArrangedSubview(swr("Auto-save", "Play: write the recording to disk while it runs, survives a freeze", s.asv) { [s] in s.asv = $0 })
+        stk.addArrangedSubview(sgr("Auto-save interval", "Seconds between saves", asis.map { "\($0)s" },
+                                   asis.firstIndex(of: s.asi) ?? 1) { [s, asis] in s.asi = asis[$0] })
         stk.addArrangedSubview(hdr("Network"))
         stk.addArrangedSubview(swr("Network capture", "Play: capture URLSession traffic", s.non) { [s] in s.non = $0 })
         stk.addArrangedSubview(swr("Socket capture", "Play: log DNS lookups and TCP/UDP connects of native code, needs relaunch", s.skt) { [s] in s.skt = $0 })

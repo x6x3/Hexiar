@@ -1,12 +1,30 @@
 import UIKit
 import ObjectiveC
+struct DSn {
+    var evs: [[String: Any]]
+    var tot: Int
+    var drp: Int
+    var tks: Int
+    var beg: Date
+    var el: TimeInterval
+    var app: [String: Any]
+    var tree: [[String: Any]]
+    var iv: Double
+    var lt: Bool
+}
 final class DyRc {
     static let sh = DyRc()
     private let lock = NSLock()
     private var evts: [[String: Any]] = []
-    private var _rec = false
+    private let lv: UnsafeMutablePointer<Bool> = {
+        let p = UnsafeMutablePointer<Bool>.allocate(capacity: 1)
+        p.initialize(to: false)
+        return p
+    }()
     private var drp = 0
-    private let mxe = 500_000
+    private var byt = 0
+    private let mxe = 150_000
+    private let mxb = 64 * 1024 * 1024
     private(set) var sdt = Date()
     private var sUp: TimeInterval = 0
     private var tmr: DispatchSourceTimer?
@@ -17,12 +35,19 @@ final class DyRc {
     private var lThr = 0
     private var tks = 0
     private var itr: [[String: Any]] = []
-    private var nms = Set<String>()
+    private var app: [String: Any] = [:]
+    private var ivl = 0.1
+    private var lt = true
+    private var knw = Set<UInt>()
     private var qu = [String]()
     private var cur = 0
     private var scn = false
     private var scnd = 0
+    private var vpd = false
+    private var vst = 1
+    private var vlt = 0
     private let bg = DispatchQueue(label: "hexiar.scan", qos: .utility)
+    private let tq = DispatchQueue(label: "hexiar.tick", qos: .utility)
     static let cats: [String: String] = [
         "touch": "input", "event": "input", "control": "input", "gesture": "input",
         "topViewController": "screen", "viewDelta": "screen",
@@ -31,73 +56,113 @@ final class DyRc {
         "classScan": "scan", "hermes": "scan", "memory": "resource", "threads": "resource", "lifecycle": "lifecycle",
         "start": "meta", "stop": "meta"
     ]
-    var isr: Bool { lock.lock(); defer { lock.unlock() }; return _rec }
+    var isr: Bool { lv.pointee }
     var evc: Int { lock.lock(); defer { lock.unlock() }; return evts.count }
     var elp: TimeInterval { isr ? ProcessInfo.processInfo.systemUptime - sUp : 0 }
     func rec(_ type: String, _ dtl: [String: Any], cat: String? = nil) {
-        lock.lock(); defer { lock.unlock() }
-        guard _rec else { return }
-        if evts.count >= mxe { drp += 1; return }
+        guard lv.pointee else { return }
+        let sz = Ut.est(dtl) + 96
+        let c = cat ?? DyRc.cats[type] ?? "other"
+        lock.lock()
+        if !lv.pointee || evts.count >= mxe || byt + sz > mxb { drp += 1; lock.unlock(); return }
         let t = (ProcessInfo.processInfo.systemUptime - sUp)
-        evts.append(["t": (t * 1000).rounded() / 1000, "type": type, "cat": cat ?? DyRc.cats[type] ?? "other", "detail": dtl])
+        evts.append(["t": (t * 1000).rounded() / 1000, "type": type, "cat": c, "detail": dtl])
+        byt += sz
+        lock.unlock()
+    }
+    func snp(_ from: Int, _ wait: TimeInterval) -> DSn? {
+        guard lock.lock(before: Date(timeIntervalSinceNow: wait)) else { return nil }
+        defer { lock.unlock() }
+        let n = evts.count
+        let s = from < n ? Array(evts[from...]) : []
+        return DSn(evs: s, tot: n, drp: drp, tks: tks, beg: sdt, el: ProcessInfo.processInfo.systemUptime - sUp,
+                   app: app, tree: itr, iv: ivl, lt: lt)
+    }
+    private static func cps() -> [UInt] {
+        let n = Int(objc_getClassList(nil, 0))
+        guard n > 0 else { return [] }
+        let b = UnsafeMutablePointer<AnyClass?>.allocate(capacity: n)
+        defer { b.deallocate() }
+        let m = Int(objc_getClassList(AutoreleasingUnsafeMutablePointer<AnyClass>(b), Int32(n)))
+        let r = UnsafeMutableRawPointer(b).assumingMemoryBound(to: UInt.self)
+        return (0..<min(m, n)).map { r[$0] }
     }
     func sRec() {
         guard !isr else { return }
         Trc.ini()
         NtIn.sh.ini()
         NtIn.sh.frc = true
+        let iv = Cfg.sh.ivl
+        let lit = Cfg.sh.lit
+        let deep = Cfg.sh.deep
         lock.lock()
-        evts.removeAll(); drp = 0
+        evts.removeAll(); drp = 0; byt = 0; tks = 0
         sdt = Date()
         sUp = ProcessInfo.processInfo.systemUptime
-        _rec = true
+        ivl = iv; lt = lit
+        app = RtIn.aInf()
+        itr = VwDm.tree()
+        lv.pointee = true
         lock.unlock()
         Hk.act = true
-        lsn = nil; tks = 0; lTop = ""; lMem = 0; lThr = 0
-        lCnt = Int(objc_getClassList(nil, 0))
-        itr = VwDm.tree()
-        let deep = Cfg.sh.deep
+        let cc = Int(objc_getClassList(nil, 0))
         bg.async { [weak self] in
             guard let self = self else { return }
             self.cur = 0; self.scnd = 0
-            self.nms = hcnm() as? Set<String> ?? []
+            self.knw = Set(DyRc.cps())
             var q = [String]()
             if deep {
-                for (p, _) in RtIn.scp() { q += hicl(p) as? [String] ?? [] }
+                for (p, _) in RtIn.scp() {
+                    guard self.isr else { return }
+                    q += hicl(p) as? [String] ?? []
+                }
             }
             self.qu = q
             if Eng.sh.use("hermes") { self.rec("hermes", HmIn.brf(), cat: "scan") }
-            self.rec("scanPlan", ["queued": q.count, "hookCap": Cfg.sh.hCap, "hooking": Cfg.sh.hook], cat: "scan")
+            self.rec("scanPlan", ["queued": q.count, "hookCap": Cfg.sh.hCap, "hooking": Cfg.sh.hook, "lite": lit], cat: "scan")
         }
-        rec("start", ["interval": Cfg.sh.ivl, "classes": lCnt,
-                         "images": Int(_dyld_image_count()), "app": RtIn.aInf(),
+        rec("start", ["interval": iv, "classes": cc, "lite": lit, "autoSave": Cfg.sh.asv, "autoSaveSec": Cfg.sh.asi,
+                         "images": Int(_dyld_image_count()), "app": app,
                          "malloc": hmal(), "threads": hthr()])
-        let t = DispatchSource.makeTimerSource(queue: .main)
-        let iv = Cfg.sh.ivl
+        let t = DispatchSource.makeTimerSource(queue: tq)
         t.schedule(deadline: .now() + iv, repeating: iv, leeway: .milliseconds(5))
         t.setEventHandler { [weak self] in self?.tick() }
+        tq.async { [weak self] in
+            guard let self = self else { return }
+            self.lsn = nil; self.lTop = ""; self.lMem = 0; self.lThr = 0; self.lCnt = cc
+            self.vpd = false; self.vlt = 0; self.vst = lit ? 3 : 1
+        }
         t.resume()
         tmr = t
+        Asv.sh.beg()
         NotificationCenter.default.post(name: .rcc, object: nil)
     }
     func eRec(cpl: @escaping (URL?, String?) -> Void) {
         guard isr else { cpl(nil, nil); return }
         tmr?.cancel(); tmr = nil
-        rec("stop", ["ticks": tks])
+        Asv.sh.end()
         lock.lock()
-        _rec = false
+        let tk = tks
+        lock.unlock()
+        rec("stop", ["ticks": tk])
+        lock.lock()
+        lv.pointee = false
         let evs = evts
         let drc = drp
         evts.removeAll()
+        byt = 0
+        let tree = itr, apd = app
         lock.unlock()
         Hk.act = false
         NtIn.sh.frc = false
         NotificationCenter.default.post(name: .rcc, object: nil)
-        let beg = sdt, tree = itr
+        let beg = sdt
         let end = Date()
-        let tk = tks, iv = Cfg.sh.ivl
+        let iv = ivl, lit = lt
         DispatchQueue.global(qos: .userInitiated).async { [self] in
             bg.sync {}
+            tq.sync {}
+            Hk.uns()
             let sc = scnd
             let nl = NLog.sh.ents(snc: beg)
             let net = nl.map { $0.dict() }
@@ -119,16 +184,16 @@ final class DyRc {
             }
             var dump: [String: Any] = [
                 "meta": [
-                    "tool": "Hexiar", "type": "dynamic",
+                    "tool": "Hexiar", "type": "dynamic", "version": Cfg.ver,
                     "startedAt": Ut.iso(beg), "endedAt": Ut.iso(end),
                     "durationSeconds": end.timeIntervalSince(beg),
-                    "interval": iv, "ticks": tk,
+                    "interval": iv, "ticks": tk, "lite": lit,
                     "eventCount": evs.count, "droppedEvents": drc,
                     "networkRequests": net.count,
                     "classesScanned": sc, "hooksInstalled": Hk.cnt
                 ] as [String: Any],
                 "engines": Eng.sh.eng(),
-                "app": RtIn.aInf(),
+                "app": apd,
                 "initialViewHierarchy": tree,
                 "categories": cats,
                 "timeline": tml,
@@ -151,10 +216,11 @@ final class DyRc {
             let text = Rndr.rnd(dump, fmt: fmt)
             let url = FlMg.sh.save(pfx: "recording", cont: text, ext: fmt.ext)
             if !nl.isEmpty { FlMg.sh.save(pfx: "network", cont: Rndr.js(NLog.sh.har(nl)), ext: "har") }
+            if url != nil { Asv.sh.clr() }
             DispatchQueue.main.async { cpl(url, String(text.prefix(200_000))) }
         }
     }
-    private func scan() {
+    private func scan(_ bud: Double) {
         lock.lock()
         if scn { lock.unlock(); return }
         scn = true
@@ -164,12 +230,13 @@ final class DyRc {
             defer { self.lock.lock(); self.scn = false; self.lock.unlock() }
             let t0 = CFAbsoluteTimeGetCurrent()
             let hook = Cfg.sh.hook
-            while self.cur < self.qu.count, CFAbsoluteTimeGetCurrent() - t0 < 0.03, self.isr {
+            let tk = self.tks
+            while self.cur < self.qu.count, CFAbsoluteTimeGetCurrent() - t0 < bud, self.isr {
                 let n = self.qu[self.cur]; self.cur += 1
                 guard let cls = objc_lookUpClass(n), hsfc(cls) else { continue }
                 autoreleasepool {
                     var d = RtIn.dCl(cls)
-                    d["level"] = self.tks
+                    d["level"] = tk
                     self.rec("classScan", d)
                     if hook && hcin(cls) { Hk.ins(cls) }
                 }
@@ -177,10 +244,20 @@ final class DyRc {
             }
         }
     }
-    private func tick() {
+    private func vsn() {
+        let t0 = DispatchTime.now().uptimeNanoseconds
+        guard isr else { tq.async { [weak self] in self?.vpd = false }; return }
+        let s = VwDm.snf()
+        var top: (String, String, String)?
+        if let vc = VwDm.tvc() { top = (NSStringFromClass(type(of: vc)), vc.title ?? "", Ut.ptr(vc)) }
+        let ms = Double(DispatchTime.now().uptimeNanoseconds - t0) / 1_000_000
+        tq.async { [weak self] in self?.vdf(s, top, ms) }
+    }
+    private func vdf(_ snp: [String: String], _ top: (String, String, String)?, _ ms: Double) {
+        vpd = false
+        let base = lt ? 3 : 1
+        if ms > 6 { vst = min(vst * 2, 60) } else if ms < 2, vst > base { vst -= 1 }
         guard isr else { return }
-        tks += 1
-        let snp = VwDm.snf()
         if let prev = lsn, prev != snp {
             var add = [String](), rmv = [String](), chg = [[String: String]]()
             for (k, v) in snp {
@@ -192,25 +269,39 @@ final class DyRc {
                 "added": Array(add.prefix(100)), "addedCount": add.count,
                 "removed": Array(rmv.prefix(100)), "removedCount": rmv.count,
                 "changed": Array(chg.prefix(100)), "changedCount": chg.count,
-                "totalViews": snp.count
+                "totalViews": snp.count, "snapshotMs": (ms * 100).rounded() / 100, "stride": vst
             ])
         }
         lsn = snp
-        if let vc = VwDm.tvc() {
-            let n = NSStringFromClass(type(of: vc))
-            if n != lTop { lTop = n; rec("topViewController", ["class": n, "title": vc.title ?? "", "address": Ut.ptr(vc)]) }
+        if let (n, t, a) = top, n != lTop {
+            lTop = n
+            rec("topViewController", ["class": n, "title": t, "address": a])
+        }
+    }
+    private func tick() {
+        guard isr else { return }
+        lock.lock(); tks += 1; let n = tks; lock.unlock()
+        let full = !lt || n == 1 || n % 30 == 0
+        if !vpd, n - vlt >= vst {
+            vpd = true; vlt = n
+            DispatchQueue.main.async { [weak self] in self?.vsn() }
         }
         let cc = Int(objc_getClassList(nil, 0))
         if cc != lCnt {
             let diff = cc - lCnt
             lCnt = cc
             bg.async { [weak self] in
-                guard let self = self else { return }
-                let now = hcnm() as? Set<String> ?? []
-                let frs = now.subtracting(self.nms).sorted()
-                self.nms = now
+                guard let self = self, self.isr else { return }
+                var nw = [UInt]()
+                for p in DyRc.cps() where self.knw.insert(p).inserted { nw.append(p) }
+                var nms = [String]()
+                for p in nw {
+                    let c: AnyClass = unsafeBitCast(p, to: AnyClass.self)
+                    nms.append(NSStringFromClass(c))
+                }
+                nms.sort()
                 var det: [[String: Any]] = []
-                for n in frs.prefix(300) {
+                for n in nms.prefix(300) {
                     var e: [String: Any] = ["name": n]
                     if let c = objc_lookUpClass(n) {
                         if let i = class_getImageName(c) { e["image"] = String(cString: i) }
@@ -219,25 +310,34 @@ final class DyRc {
                     det.append(e)
                 }
                 self.rec("classesLoaded", ["newCount": diff, "totalClasses": cc, "classes": det])
-                if Cfg.sh.deep { self.qu += frs.filter { hsfn($0) } }
+                if Cfg.sh.deep {
+                    let all = Cfg.sh.sysC
+                    self.qu += nms.filter { n in
+                        guard hsfn(n) else { return false }
+                        if all { return true }
+                        guard let c = objc_lookUpClass(n), let i = class_getImageName(c) else { return true }
+                        return !RtIn.isy(String(cString: i))
+                    }
+                }
             }
         }
         let mem = Ut.mem()
-        if mem > lMem + 262_144 || mem + 262_144 < lMem {
+        let th = lt ? 2_097_152 : 262_144
+        if mem > lMem + UInt64(th) || mem + UInt64(th) < lMem {
             lMem = mem
             var m = hmal() as? [String: Any] ?? [:]
             m["residentBytes"] = NSNumber(value: mem)
             rec("memory", m)
         }
-        if tks % 5 == 0 {
-            let th = hthr() as? [[String: Any]] ?? []
-            let busy = th.filter { ($0["cpu"] as? Double ?? 0) > 1 }.count
-            if th.count != lThr || busy > 0 {
-                lThr = th.count
-                rec("threads", ["count": th.count, "busy": busy, "threads": th])
+        if n % (lt ? 10 : 5) == 0 {
+            let ts = hthr() as? [[String: Any]] ?? []
+            let busy = ts.filter { ($0["cpu"] as? Double ?? 0) > 1 }.count
+            if ts.count != lThr || busy > 0 {
+                lThr = ts.count
+                rec("threads", ["count": ts.count, "busy": busy, "threads": ts])
             }
         }
-        if Cfg.sh.deep { scan() }
+        if Cfg.sh.deep, !lt || full { scan(lt ? 0.05 : 0.03) }
     }
 }
 enum Hk {
@@ -251,18 +351,43 @@ enum Hk {
         "load", "initialize", ".cxx_destruct", "viewDidLoad", "viewWillAppear:", "viewDidAppear:",
         "viewWillDisappear:", "viewDidDisappear:", "setState:", "sendEvent:"
     ]
-    final class Cn { var n = 0 }
-    static func hit(_ me: AnyObject, _ nm: String, _ meta: Bool, _ cn: Cn, _ a: [Any]) {
-        guard act, cn.n < 60 else { return }
+    final class Cn {
+        var n = 0
+        var org: IMP?
+        var tgt: AnyClass?
+        var sel: Selector?
+        var ty: UnsafePointer<CChar>?
+        var off = false
+        func rst() {
+            guard !off else { return }
+            off = true
+            if let t = tgt, let s = sel, let o = org, let y = ty { class_replaceMethod(t, s, o, y) }
+        }
+    }
+    private static var all = [Cn]()
+    static func uns() {
+        lock.lock()
+        let l = all
+        all.removeAll(); seen.removeAll(); cnt = 0
+        lock.unlock()
+        for c in l { c.rst() }
+    }
+    static func hit(_ me: AnyObject, _ nm: String, _ meta: Bool, _ cn: Cn, _ a: @autoclosure () -> [Any]) {
+        guard act else { return }
+        guard cn.n < 60 else { cn.rst(); return }
+        guard Grd.ent() else { return }
+        defer { Grd.lv() }
         cn.n += 1
         let rn = meta ? ((me as? AnyClass).map { NSStringFromClass($0) } ?? "?") : NSStringFromClass(type(of: me))
         var d: [String: Any] = ["call": "\(meta ? "+" : "-")[\(rn) \(nm)]", "main": Thread.isMainThread]
         if !meta { d["self"] = Ut.ptr(me) }
-        if !a.isEmpty { d["args"] = a.map { "\($0)".prefix(160).description } }
+        let ar = a()
+        if !ar.isEmpty { d["args"] = ar.map { "\($0)".prefix(160).description } }
         if cn.n == 1 { d["stack"] = Thread.callStackSymbols.dropFirst(2).prefix(6).map { $0 } }
         DyRc.sh.rec("method", d)
     }
     static func ins(_ cls: AnyClass) {
+        if let p = class_getImageName(cls), RtIn.isy(String(cString: p)) { return }
         for meta in [false, true] {
             guard let t: AnyClass = meta ? object_getClass(cls) : cls else { continue }
             var n: UInt32 = 0
@@ -289,10 +414,13 @@ enum Hk {
         seen.insert(key); cnt += 1
         lock.unlock()
         let cn = Cn()
+        cn.tgt = t; cn.sel = sel; cn.ty = te
+        lock.lock(); all.append(cn); lock.unlock()
         switch enc {
         case "v@:":
             typealias C = @convention(c) (AnyObject, Selector) -> Void
             Swzl.hk(cls, sel, meta: meta) { o in
+                cn.org = o
                 let f = unsafeBitCast(o, to: C.self)
                 let b: @convention(block) (AnyObject) -> Void = { me in hit(me, nm, meta, cn, []); f(me, sel) }
                 return b
@@ -300,6 +428,7 @@ enum Hk {
         case "v@:@":
             typealias C = @convention(c) (AnyObject, Selector, AnyObject?) -> Void
             Swzl.hk(cls, sel, meta: meta) { o in
+                cn.org = o
                 let f = unsafeBitCast(o, to: C.self)
                 let b: @convention(block) (AnyObject, AnyObject?) -> Void = { me, a in
                     hit(me, nm, meta, cn, [a.map { Ut.ptr($0) + " " + NSStringFromClass(type(of: $0)) } ?? "nil"]); f(me, sel, a)
@@ -309,6 +438,7 @@ enum Hk {
         case "v@:@@":
             typealias C = @convention(c) (AnyObject, Selector, AnyObject?, AnyObject?) -> Void
             Swzl.hk(cls, sel, meta: meta) { o in
+                cn.org = o
                 let f = unsafeBitCast(o, to: C.self)
                 let b: @convention(block) (AnyObject, AnyObject?, AnyObject?) -> Void = { me, a, c in
                     hit(me, nm, meta, cn, [a.map { NSStringFromClass(type(of: $0)) } ?? "nil", c.map { NSStringFromClass(type(of: $0)) } ?? "nil"])
@@ -319,6 +449,7 @@ enum Hk {
         case "v@:B":
             typealias C = @convention(c) (AnyObject, Selector, Bool) -> Void
             Swzl.hk(cls, sel, meta: meta) { o in
+                cn.org = o
                 let f = unsafeBitCast(o, to: C.self)
                 let b: @convention(block) (AnyObject, Bool) -> Void = { me, a in hit(me, nm, meta, cn, [a]); f(me, sel, a) }
                 return b
@@ -326,6 +457,7 @@ enum Hk {
         case "v@:q":
             typealias C = @convention(c) (AnyObject, Selector, Int) -> Void
             Swzl.hk(cls, sel, meta: meta) { o in
+                cn.org = o
                 let f = unsafeBitCast(o, to: C.self)
                 let b: @convention(block) (AnyObject, Int) -> Void = { me, a in hit(me, nm, meta, cn, [a]); f(me, sel, a) }
                 return b
@@ -333,6 +465,7 @@ enum Hk {
         case "v@:d":
             typealias C = @convention(c) (AnyObject, Selector, Double) -> Void
             Swzl.hk(cls, sel, meta: meta) { o in
+                cn.org = o
                 let f = unsafeBitCast(o, to: C.self)
                 let b: @convention(block) (AnyObject, Double) -> Void = { me, a in hit(me, nm, meta, cn, [a]); f(me, sel, a) }
                 return b
@@ -395,7 +528,7 @@ enum Trc {
             typealias C = @convention(c) (AnyObject, Selector, NSNotification) -> Void
             let f = unsafeBitCast(o, to: C.self)
             let b: @convention(block) (AnyObject, NSNotification) -> Void = { me, n in
-                if Thread.current.threadDictionary["hxP"] == nil { note(n.name.rawValue, n.object, n.userInfo) }
+                if DyRc.sh.isr, Thread.current.threadDictionary["hxP"] == nil { note(n.name.rawValue, n.object, n.userInfo) }
                 f(me, nf, n)
             }
             return b
@@ -405,6 +538,7 @@ enum Trc {
             typealias C = @convention(c) (AnyObject, Selector, NSString, AnyObject?, NSDictionary?) -> Void
             let f = unsafeBitCast(o, to: C.self)
             let b: @convention(block) (AnyObject, NSString, AnyObject?, NSDictionary?) -> Void = { me, n, ob, ui in
+                guard DyRc.sh.isr else { f(me, nn, n, ob, ui); return }
                 note(n as String, ob, ui as? [AnyHashable: Any])
                 let d = Thread.current.threadDictionary
                 d["hxP"] = true
@@ -480,7 +614,7 @@ enum Trc {
         if let o = obj { d["object"] = String(describing: type(of: o)) }
         if let i = info, !i.isEmpty {
             var m = [String: String]()
-            for (k, v) in i.prefix(20) { m["\(k)"] = String("\(v)".prefix(120)) }
+            for (k, v) in i.prefix(20) { m["\(k)"] = Ut.sdc(v) }
             d["userInfo"] = m
         }
         DyRc.sh.rec("notification", d)

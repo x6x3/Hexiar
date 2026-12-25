@@ -45,6 +45,7 @@ private let hCon: CON = { fd, sa, ln in
 enum NtSk {
     private static let lk = NSLock()
     private static var seen = [String: Date]()
+    private static var sk = 0
     static func ip(_ sa: UnsafePointer<sockaddr>) -> (String, Int)? {
         var buf = [CChar](repeating: 0, count: Int(INET6_ADDRSTRLEN) + 1)
         if sa.pointee.sa_family == sa_family_t(AF_INET) {
@@ -82,7 +83,11 @@ enum NtSk {
         seen[k] = now
         lk.unlock()
         let h = NtU.hst(a) ?? a
-        let st = Thread.callStackSymbols.dropFirst(2).prefix(8).map { $0 }
+        lk.lock()
+        sk += 1
+        let sy = sk <= 40
+        lk.unlock()
+        let st = sy ? Thread.callStackSymbols.dropFirst(2).prefix(8).map { $0 } : []
         NtIn.sh.cnt("connect")
         return NLog.sh.add(url: "\(pr)://\(h):\(p)", mtd: pr == "udp" ? "UDP" : "CONNECT", hdr: ["ip": a, "port": "\(p)", "hostname": h],
                            body: nil, kind: "socket", cll: st)

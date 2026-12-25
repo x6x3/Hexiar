@@ -208,6 +208,11 @@ final class NLog {
     private let maxE = 5000
     var ents: [NEnt] { lock.lock(); defer { lock.unlock() }; return itms }
     func ents(snc date: Date) -> [NEnt] { ents.filter { $0.beg >= date } }
+    func snp(_ date: Date, _ wait: TimeInterval) -> [NEnt]? {
+        guard lock.lock(before: Date(timeIntervalSinceNow: wait)) else { return nil }
+        defer { lock.unlock() }
+        return itms.filter { $0.beg >= date }
+    }
     func add(url: String, mtd: String, hdr: [String: String], body: String?, kind: String = "http",
              from: Int? = nil, cll: [String] = [], rqSz: Int = 0) -> Int {
         lock.lock()
@@ -266,8 +271,17 @@ final class NLog {
         for (k, v) in NtU.agg(l) { o[k] = v }
         return o
     }
+    private let npl = NSLock()
+    private var npd = false
     private func ntf() {
-        DispatchQueue.main.async { NotificationCenter.default.post(name: .ntu, object: nil) }
+        npl.lock()
+        if npd { npl.unlock(); return }
+        npd = true
+        npl.unlock()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [self] in
+            npl.lock(); npd = false; npl.unlock()
+            NotificationCenter.default.post(name: .ntu, object: nil)
+        }
     }
 }
 let kAsc = UnsafeRawPointer(bitPattern: 0x4858)!

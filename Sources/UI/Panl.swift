@@ -8,6 +8,7 @@ final class Panl: UIViewController {
     private let nBtn = PBtn()
     private let fBtn = PBtn()
     private var flxC: GCrd!
+    private var rcvC: GCrd!
     private var uTmr: Timer?
     private var busy = false
     override func viewDidLoad() {
@@ -38,7 +39,14 @@ final class Panl: UIViewController {
         stl.font = .monospacedSystemFont(ofSize: 11, weight: .medium)
         stl.textColor = Thm.sec
         stl.textAlignment = .center
-        let stk = UIStackView(arrangedSubviews: [dump, dynC, netC, flxC, brw, svd, stg, stl])
+        rcvC = GCrd(icon: "arrow.counterclockwise.circle", ttl: "Recovered recordings", sub: "")
+        rcvC.isHidden = true
+        rcvC.otp = { [weak self] in
+            Asv.sh.ack = true
+            self?.rcvC.isHidden = true
+            self?.navigationController?.pushViewController(SvVC(), animated: true)
+        }
+        let stk = UIStackView(arrangedSubviews: [rcvC, dump, dynC, netC, flxC, brw, svd, stg, stl])
         stk.axis = .vertical; stk.spacing = 0
         stk.setCustomSpacing(10, after: stg)
         stk.translatesAutoresizingMaskIntoConstraints = false
@@ -69,7 +77,20 @@ final class Panl: UIViewController {
         super.viewWillAppear(animated)
         navigationController?.setNavigationBarHidden(false, animated: animated)
         rfs()
+        rcb()
         Eng.sh.warm { [weak self] in self?.rfe() }
+    }
+    private func rcb() {
+        guard !Asv.sh.ack else { rcvC.isHidden = true; return }
+        DispatchQueue.global(qos: .utility).async { [weak self] in
+            let l = Asv.sh.rcv()
+            DispatchQueue.main.async {
+                guard let self = self else { return }
+                self.rcvC.isHidden = l.isEmpty
+                let sz = l.reduce(Int64(0)) { $0 + $1.size }
+                self.rcvC.sLbl.text = "\(l.count) auto-save\(l.count == 1 ? "" : "s") from last session, \(ByteCountFormatter.string(fromByteCount: sz, countStyle: .file))"
+            }
+        }
     }
     private func rfe() {
         let ks = Eng.sh.inc()
@@ -112,7 +133,9 @@ final class Panl: UIViewController {
             let e = Int(r.elp)
             stl.text = String(format: "REC %02d:%02d  %d events  %d req", e / 60, e % 60, r.evc, net)
             stl.textColor = Thm.red
-            dynC.sLbl.text = "Recording, tap stop to export"
+            if !Cfg.sh.asv { dynC.sLbl.text = "Recording, tap stop to export" }
+            else if let a = Asv.sh.ago { dynC.sLbl.text = "Last auto-save: \(Int(a)) seconds ago" }
+            else { dynC.sLbl.text = "Recording, auto-save pending" }
         } else {
             stl.text = "\(net) requests captured"
             stl.textColor = Thm.sec

@@ -2,6 +2,7 @@ import UIKit
 @_cdecl("hxi")
 public func hxi() {
     NtIn.sh.ini()
+    Asv.sh.ini()
     DispatchQueue.main.async {
         OvMg.sh.beg()
         Eng.sh.beg()

@@ -94,3 +94,55 @@ extension Notification.Name {
     static let rcc = Notification.Name("Hexiar.recCh")
     static let fxc = Notification.Name("Hexiar.flxCh")
 }
+enum Grd {
+    private static let key: pthread_key_t = {
+        var k = pthread_key_t()
+        pthread_key_create(&k, nil)
+        return k
+    }()
+    static func ent() -> Bool {
+        if pthread_getspecific(key) != nil { return false }
+        pthread_setspecific(key, UnsafeRawPointer(bitPattern: 1))
+        return true
+    }
+    static func lv() { pthread_setspecific(key, nil) }
+}
+extension Ut {
+    static func est(_ v: Any, _ lim: Int = 3000) -> Int {
+        var n = 0
+        func w(_ x: Any, _ dp: Int) -> Int {
+            n += 1
+            if n > lim || dp > 6 { return 64 }
+            switch x {
+            case let s as String: return s.utf8.count + 32
+            case let a as [String]: n += a.count; return a.reduce(48) { $0 + $1.utf8.count + 32 }
+            case let a as [[String: Any]]:
+                n += a.count
+                if n > lim { return a.count * 400 }
+                return a.reduce(48) { $0 + w($1, dp + 1) }
+            case let a as [Any]:
+                n += a.count
+                if n > lim { return a.count * 120 }
+                return a.reduce(48) { $0 + w($1, dp + 1) }
+            case let m as [String: Any]:
+                n += m.count
+                return m.reduce(64) { $0 + $1.key.utf8.count + 32 + w($1.value, dp + 1) }
+            default: return 24
+            }
+        }
+        return w(v, 0)
+    }
+    static func sdc(_ v: Any) -> String {
+        switch v {
+        case let s as String: return String(s.prefix(120))
+        case let n as NSNumber: return n.stringValue
+        case let d as Data: return "<Data \(d.count)>"
+        case let u as URL: return String(u.absoluteString.prefix(120))
+        case let a as NSArray: return "<Array \(a.count)>"
+        case let a as NSDictionary: return "<Dictionary \(a.count)>"
+        case let a as NSSet: return "<Set \(a.count)>"
+        case let o as NSObject: return "<\(NSStringFromClass(type(of: o))) \(ptr(o))>"
+        default: return "<\(type(of: v))>"
+        }
+    }
+}

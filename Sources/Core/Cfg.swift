@@ -5,7 +5,7 @@ enum Fmt: String {
 }
 final class Cfg {
     static let sh = Cfg()
-    static let ver = "1.0.2"
+    static let ver = "1.0.3"
     private let d = UserDefaults.standard
     private func k(_ s: String) -> String { "Hexiar." + s }
     var aRec: Bool {
@@ -63,8 +63,20 @@ final class Cfg {
         get { (d.object(forKey: k("socket")) as? Bool) ?? true }
         set { d.set(newValue, forKey: k("socket")) }
     }
+    var asv: Bool {
+        get { (d.object(forKey: k("autoSave")) as? Bool) ?? true }
+        set { d.set(newValue, forKey: k("autoSave")) }
+    }
+    var asi: Int {
+        get { let v = d.integer(forKey: k("autoSaveSec")); return [5, 10, 15, 30, 60].contains(v) ? v : 10 }
+        set { d.set(newValue, forKey: k("autoSaveSec")) }
+    }
+    var lit: Bool {
+        get { (d.object(forKey: k("lite")) as? Bool) ?? true }
+        set { d.set(newValue, forKey: k("lite")) }
+    }
     func rst() {
-        for x in ["autoStart", "interval", "filter", "network", "proxy", "system", "format", "hook", "deep", "hookCap", "full", "jsHook", "socket"] { d.removeObject(forKey: k(x)) }
+        for x in ["autoStart", "interval", "filter", "network", "proxy", "system", "format", "hook", "deep", "hookCap", "full", "jsHook", "socket", "autoSave", "autoSaveSec", "lite"] { d.removeObject(forKey: k(x)) }
     }
     var bRt: Bool {
         get { (d.object(forKey: k("btnRight")) as? Bool) ?? true }

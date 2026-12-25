@@ -13,8 +13,8 @@ private final class FCel: GCel {
     }
     required init?(coder: NSCoder) { fatalError() }
     @objc private func tps() { Hpt.tap(); osh?() }
-    func conf(_ f: DFil) {
-        tLbl.text = f.url.lastPathComponent
+    func conf(_ f: DFil, _ rcv: Bool = false) {
+        tLbl.text = (rcv ? "Recovered  " : "") + f.url.lastPathComponent
         sLbl.text = "\(ByteCountFormatter.string(fromByteCount: f.size, countStyle: .file))  \(DateFormatter.localizedString(from: f.date, dateStyle: .medium, timeStyle: .medium))"
     }
 }
@@ -22,6 +22,8 @@ final class SvVC: Sub, UITableViewDataSource, UITableViewDelegate {
     private let tbl = UITableView(frame: .zero, style: .plain)
     private let eml = UILabel()
     private var fle: [DFil] = []
+    private var aut: [DFil] = []
+    private var rcv = Set<URL>()
     override func viewDidLoad() {
         super.viewDidLoad()
         title = "Saved"
@@ -30,6 +32,7 @@ final class SvVC: Sub, UITableViewDataSource, UITableViewDelegate {
         tbl.dataSource = self; tbl.delegate = self
         tbl.register(FCel.self, forCellReuseIdentifier: "c")
         tbl.rowHeight = UITableView.automaticDimension; tbl.estimatedRowHeight = 64
+        tbl.sectionHeaderHeight = 28
         tbl.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(tbl)
         eml.text = "No saved dumps yet."
@@ -47,32 +50,46 @@ final class SvVC: Sub, UITableViewDataSource, UITableViewDelegate {
     }
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
+        Asv.sh.ack = true
         fle = FlMg.sh.list()
-        eml.isHidden = !fle.isEmpty
+        aut = Asv.sh.list()
+        rcv = Set(Asv.sh.rcv().map { $0.url })
+        eml.isHidden = !(fle.isEmpty && aut.isEmpty)
         tbl.reloadData()
     }
-    func tableView(_ t: UITableView, numberOfRowsInSection s: Int) -> Int { fle.count }
+    private func lst(_ s: Int) -> [DFil] { s == 0 ? aut : fle }
+    func numberOfSections(in t: UITableView) -> Int { 2 }
+    func tableView(_ t: UITableView, numberOfRowsInSection s: Int) -> Int { lst(s).count }
+    func tableView(_ t: UITableView, heightForHeaderInSection s: Int) -> CGFloat { lst(s).isEmpty || (s == 1 && aut.isEmpty) ? 0 : 28 }
+    func tableView(_ t: UITableView, viewForHeaderInSection s: Int) -> UIView? {
+        guard !lst(s).isEmpty, !(s == 1 && aut.isEmpty) else { return nil }
+        let l = UILabel()
+        l.text = "   " + (s == 0 ? "AUTO-SAVES" : "DUMPS")
+        l.font = .systemFont(ofSize: 11, weight: .semibold); l.textColor = Thm.ter
+        return l
+    }
     func tableView(_ t: UITableView, cellForRowAt ip: IndexPath) -> UITableViewCell {
         let c = t.dequeueReusableCell(withIdentifier: "c", for: ip) as! FCel
-        let f = fle[ip.row]
-        c.conf(f)
+        let f = lst(ip.section)[ip.row]
+        c.conf(f, ip.section == 0 && rcv.contains(f.url))
         c.osh = { [weak c] in FlMg.sh.shre(f.url, from: c?.shb) }
         return c
     }
     func tableView(_ t: UITableView, didSelectRowAt ip: IndexPath) {
         t.deselectRow(at: ip, animated: true)
         Hpt.tap()
-        let url = fle[ip.row].url
+        let url = lst(ip.section)[ip.row].url
         navigationController?.pushViewController(
             DpVC(ttl: url.lastPathComponent) { (FlMg.sh.prev(url), url) }, animated: true)
     }
     func tableView(_ t: UITableView, trailingSwipeActionsConfigurationForRowAt ip: IndexPath) -> UISwipeActionsConfiguration? {
         let del = UIContextualAction(style: .destructive, title: "Delete") { [weak self] _, _, done in
             guard let self = self else { return done(false) }
-            FlMg.sh.dlt(self.fle[ip.row].url)
-            self.fle.remove(at: ip.row)
-            t.deleteRows(at: [ip], with: .fade)
-            self.eml.isHidden = !self.fle.isEmpty
+            let sec = ip.section
+            let u = self.lst(sec)[ip.row].url
+            if sec == 0 { Asv.sh.dlt(u); self.aut.remove(at: ip.row) } else { FlMg.sh.dlt(u); self.fle.remove(at: ip.row) }
+            t.reloadData()
+            self.eml.isHidden = !(self.fle.isEmpty && self.aut.isEmpty)
             Hpt.tap(.medium)
             done(true)
         }
