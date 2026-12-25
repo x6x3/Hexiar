@@ -67,7 +67,7 @@ extension Aut {
         let wl = awt.values.sorted { ($0.cat, $0.rk) < ($1.cat, $1.rk) }
         let dm = dmg, by = buy, ab = abl
         let c1 = cp(cDm), c2 = cp(cBy), c3 = cp(cAb), bb = cp(bsl)
-        let ph = phl, ps = pts, wk = wks, rt = rts, wr = wrn
+        let ph = phl, ps = pts, wk = wks, rt = rts, wr = wrn, owl = ows, snl = sns
         let ah = ahs
         let vt = vtc
         let sc = stc
@@ -120,7 +120,7 @@ extension Aut {
         let lp: Any = (pol.first?["moveChanges"] as? Int ?? 0) >= 3 ? (pol.first ?? [:]) : [String: Any]()
         put("position_analysis.json", ["note": "Triplets of adjacent floats that change smoothly. localPlayer is the one that changes most while the move phase is active.",
                                        "candidateCount": pol.count, "entityObjects": en, "localPlayer": lp, "candidates": pol, "trackedObjects": eo], dir, &out)
-        put("pointer_tree.json", ["walks": wk, "trees": rt, "vtableCounts": vt.sorted { $0.value > $1.value }.prefix(120).map { ["vtable": $0.key, "objects": $0.value] as [String: Any] }], dir, &out)
+        put("pointer_tree.json", ["walks": wk, "trees": rt, "owners": owl, "snapshots": snl, "vtableCounts": vt.sorted { $0.value > $1.value }.prefix(120).map { ["vtable": $0.key, "objects": $0.value] as [String: Any] }], dir, &out)
         var wd = [[String: Any]]()
         for x in wl {
             wd.append(["addr": Ut.hex(x.a), "category": x.cat, "type": TrIn.tyn[Int(x.ty)], "rank": x.rk, "active": x.act, "changeCount": x.n,

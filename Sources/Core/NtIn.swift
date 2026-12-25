@@ -132,7 +132,7 @@ struct NEnt {
         return s
     }
     func har(hop: Int? = nil) -> [String: Any] {
-        func nv(_ h: [String: String]) -> [[String: String]] { h.keys.sorted().map { ["name": $0, "value": h[$0]!] } }
+        func nv(_ h: [String: String]) -> [[String: String]] { h.keys.sorted().map { ["name": $0, "value": h[$0] ?? ""] } }
         let pr = tm["protocol"] as? String ?? ""
         let h2 = pr == "h2" || pr == "h3"
         let ver = tm["httpVersion"] as? String ?? "HTTP/1.1"

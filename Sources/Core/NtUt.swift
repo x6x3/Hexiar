@@ -144,11 +144,11 @@ enum NtU {
         guard let h = h, !h.isEmpty else { return }
         lk.lock(); defer { lk.unlock() }
         var o = dnm[h] ?? ["host": h, "count": 0, "failures": 0, "totalMs": 0.0, "ips": [String]()]
-        o["count"] = (o["count"] as! Int) + 1
-        if !ok { o["failures"] = (o["failures"] as! Int) + 1 }
-        if let m = ms { o["totalMs"] = (o["totalMs"] as! Double) + m; o["lastMs"] = m }
+        o["count"] = ((o["count"] as? Int) ?? 0) + 1
+        if !ok { o["failures"] = ((o["failures"] as? Int) ?? 0) + 1 }
+        if let m = ms { o["totalMs"] = ((o["totalMs"] as? Double) ?? 0) + m; o["lastMs"] = m }
         if let ip = ip, !ip.isEmpty {
-            var l = o["ips"] as! [String]
+            var l = (o["ips"] as? [String]) ?? []
             if !l.contains(ip), l.count < 16 { l.append(ip) }
             o["ips"] = l
             i2h[ip] = h
@@ -216,9 +216,9 @@ enum NtU {
         for e in l where e.error != nil || (e.code ?? 0) >= 400 {
             let k = e.ecat ?? ((e.code ?? 0) >= 500 ? "http-5xx" : "http-4xx")
             var v = ec[k] ?? ["category": k, "count": 0, "ids": [Int](), "hosts": [String]()]
-            v["count"] = (v["count"] as! Int) + 1
-            var ids = v["ids"] as! [Int]; if ids.count < 50 { ids.append(e.id) }; v["ids"] = ids
-            var hs = v["hosts"] as! [String]; if !hs.contains(e.host), hs.count < 20 { hs.append(e.host) }; v["hosts"] = hs
+            v["count"] = ((v["count"] as? Int) ?? 0) + 1
+            var ids = (v["ids"] as? [Int]) ?? []; if ids.count < 50 { ids.append(e.id) }; v["ids"] = ids
+            var hs = (v["hosts"] as? [String]) ?? []; if !hs.contains(e.host), hs.count < 20 { hs.append(e.host) }; v["hosts"] = hs
             ec[k] = v
         }
         o["errors"] = ec.values.sorted { ($0["count"] as? Int ?? 0) > ($1["count"] as? Int ?? 0) }

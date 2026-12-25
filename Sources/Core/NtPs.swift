@@ -19,8 +19,8 @@ private struct HSp {
     let mk: (IMP) -> Any
     var imp: IMP?
     var trs = 0
+    var dft = 0
 }
-typealias HB = @convention(block) (AnyObject?, AnyObject?, AnyObject?) -> Void
 private typealias C4 = @convention(c) (AnyObject, Selector, AnyObject, AnyObject, AnyObject?) -> Void
 private typealias B4 = @convention(block) (AnyObject, AnyObject, AnyObject, AnyObject?) -> Void
 private typealias CW = @convention(c) (AnyObject, Selector, AnyObject?) -> AnyObject?
@@ -63,12 +63,13 @@ final class NtPs {
             var sp = l[i]
             if sp.imp == nil {
                 if sp.trs < 30 { sp.trs += 1; if inst(&sp) { NtIn.sh.log("hook retried ok \(sp.cn) \(sp.sel)"); NtIn.sh.cnt("retried") } }
-            } else if let c = NSClassFromString(sp.cn) {
+            } else if sp.dft < 2, let c = NSClassFromString(sp.cn) {
                 let t: AnyClass? = sp.meta ? object_getClass(c) : c
                 if let t = t, let m = class_getInstanceMethod(t, NSSelectorFromString(sp.sel)), method_getImplementation(m) != sp.imp {
                     NtIn.sh.log("hook drift \(sp.cn) \(sp.sel)")
                     NtIn.sh.cnt("drift")
                     _ = inst(&sp)
+                    sp.dft += 1
                     NtIn.sh.cnt("reinject")
                 }
             }
@@ -153,7 +154,6 @@ final class NtPs {
         lk.unlock()
         typealias C = @convention(c) (AnyObject, Selector, AnyObject, AnyObject, AnyObject, AnyObject) -> Void
         typealias B = @convention(block) (AnyObject, AnyObject, AnyObject, AnyObject, AnyObject) -> Void
-        typealias H = @convention(block) (Int, AnyObject?) -> Void
         Swzl.hk(c, s) { o in
             let f = unsafeBitCast(o, to: C.self)
             let b: B = { me, ses, t, ch, h in
@@ -164,13 +164,13 @@ final class NtPs {
                 var er: CFError?
                 let ok = SecTrustEvaluateWithError(tr, &er)
                 let cr = NtU.cer(tr)
-                let orig = unsafeBitCast(h, to: H.self)
-                let w: H = { dp, cd in
+                let errs = er.flatMap { CFErrorCopyDescription($0) as String? }
+                let w = hxwi(h) { dp, cd in
                     let bl = dp == 2 || dp == 3
                     let vd = bl ? (ok ? "pinned-reject" : "invalid-reject") : (cd != nil ? (ok ? "accepted-custom" : "bypass-accepted") : "default")
                     var o: [String: Any] = ["t": Ut.iso(Date()), "host": hs, "systemTrusted": ok, "disposition": dp, "verdict": vd,
                                             "chain": cr.map { $0["sha256"] ?? "" }]
-                    if let e = er { o["trustError"] = CFErrorCopyDescription(e) as String? ?? "" }
+                    if let e = errs { o["trustError"] = e }
                     NtU.pnr(o)
                     NtIn.sh.cnt(bl ? "pinBlocked" : "pinPassed")
                     if let id = NtPs.sh.box(t, make: false)?.id, id != 0 {
@@ -181,9 +181,8 @@ final class NtPs {
                             e.tls["chain"] = cr
                         }
                     }
-                    orig(dp, cd)
                 }
-                f(me, s, ses, t, ch, unsafeBitCast(w, to: AnyObject.self))
+                f(me, s, ses, t, ch, (w as AnyObject?) ?? h)
             }
             return b
         }
@@ -326,18 +325,16 @@ final class NtPs {
     }
     func wrap(_ h: AnyObject?, _ b: Bx, dl: Bool = false, conn: Bool = false) -> AnyObject? {
         guard let h = h else { return nil }
-        let f = unsafeBitCast(h, to: HB.self)
-        let w: HB = { x, r, e in
+        NtIn.sh.cnt("wrapped")
+        let w = hxw3(h) { x, r, e in
             var d: Data?
             var rs = r, er = e
             var xx = x
             if conn { rs = x; xx = r; er = e }
             if dl { if let u = xx as? URL { d = NtPs.rd(u) } } else { d = xx as? Data }
             NtPs.sh.fin(b, b.tk as? URLSessionTask, rs as? URLResponse, er as? Error, body: d)
-            f(x, r, e)
         }
-        NtIn.sh.cnt("wrapped")
-        return unsafeBitCast(w, to: AnyObject.self)
+        return w as AnyObject?
     }
     func web() {
         guard NSClassFromString("WKWebView") != nil else { return }

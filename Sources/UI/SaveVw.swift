@@ -69,7 +69,7 @@ final class SvVC: Sub, UITableViewDataSource, UITableViewDelegate {
         return l
     }
     func tableView(_ t: UITableView, cellForRowAt ip: IndexPath) -> UITableViewCell {
-        let c = t.dequeueReusableCell(withIdentifier: "c", for: ip) as! FCel
+        guard let c = t.dequeueReusableCell(withIdentifier: "c", for: ip) as? FCel else { return UITableViewCell() }
         let f = lst(ip.section)[ip.row]
         c.conf(f, ip.section == 0 && rcv.contains(f.url))
         c.osh = { [weak c] in FlMg.sh.shre(f.url, from: c?.shb) }

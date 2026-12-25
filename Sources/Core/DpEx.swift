@@ -330,7 +330,8 @@ enum DpEx {
             for s in ss where s.count < 200 {
                 let l = s.lowercased()
                 for k in jsk where l.contains(k) {
-                    if js[k, default: []].count < 25, !js[k]!.contains(s) { js[k]!.append(s) }
+                    var jl = js[k] ?? []
+                    if jl.count < 25, !jl.contains(s) { jl.append(s); js[k] = jl }
                 }
             }
         }

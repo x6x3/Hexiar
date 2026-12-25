@@ -79,6 +79,9 @@ final class Aut {
     var trs = [[String: Any]]()
     var wks = [[String: Any]]()
     var rts = [[String: Any]]()
+    var ows = [[String: Any]]()
+    var sns = [[String: Any]]()
+    var owc = 0
     var knw = Set<UInt64>()
     var vtc = [String: Int]()
     var ahs = [UInt: AH]()
@@ -131,7 +134,7 @@ final class Aut {
         dmg = []; buy = []; abl = []
         cDm = Cr(); cBy = Cr(); cAb = Cr(); bsl = Cr()
         lbs = 0; ldm = 0; lby = 0; lab = 0; bst = 0; wlc = 0
-        trs = []; wks = []; rts = []; knw = []; vtc = [:]; ahs = [:]; wrn = []
+        trs = []; wks = []; rts = []; ows = []; sns = []; owc = 0; knw = []; vtc = [:]; ahs = [:]; wrn = []
         tcs = [:]; cel = [:]; rcn = 0; cur = 0; dmu = 0; shu = 0; abu = 0; shT = false; shN = 0
         phl = []; pts = [Double](repeating: 0, count: 8); plt = 0; nan = 0; lta = 0; tkn = 0; an0 = 0
         sum0 = [:]; stc = nil
@@ -157,10 +160,12 @@ final class Aut {
         nt.append(mkt(aq, 2) { [weak self] in self?.ana() })
         nt.append(mkt(wq, lt ? 0.04 : 0.02) { [weak self] in self?.wpl() })
         nt.append(mkt(hq, 30) { [weak self] in self?.wlk() })
+        nt.append(mkt(hq, 45) { [weak self] in self?.own() })
         nt.append(mkt(aq, 1) { [weak self] in self?.gov() })
         nt.append(mkt(aq, 30) { [weak self] in self?.flu() })
         lk.lock(); tms = nt; lk.unlock()
         hq.asyncAfter(deadline: .now() + 1.5) { [weak self] in self?.wlk() }
+        hq.asyncAfter(deadline: .now() + 20) { [weak self] in self?.own() }
         aq.asyncAfter(deadline: .now() + 5) { [weak self] in self?.ahk() }
         aq.asyncAfter(deadline: .now() + 35) { [weak self] in self?.ahk() }
         if Cfg.sh.ast {
@@ -423,6 +428,8 @@ final class Aut {
                 var sc = Double(d.sper) * 2 + Double(d.sinc) * 0.5 + Double(min(d.big, 3)) * 4
                 if av >= 1.5 && av <= 6 { sc += 10 }
                 if d.ssum != d.sinc { sc += 5 }
+                if d.big > 40 { sc -= Double(min(d.big, 800)) * 0.7 }
+                if d.nch > 600 { sc -= Double(min(d.nch, 6000)) * 0.1 }
                 let gt: Int32 = d.gk & 1 != 0 ? 2 : 0
                 let cv: Double = gt == 2 ? Double(Int32(bitPattern: d.raw)) : jf(v)
                 let r: [String: Any] = ["addr": Ut.hex(UInt(s.addr)), "type": gt == 2 ? "i32" : "f32", "value": cv, "increments": d.sinc, "periodic": d.sper,
@@ -725,6 +732,60 @@ final class Aut {
         }
         lk.lock(); wks.append(w); if wks.count > 200 { wks.removeFirst() }; lk.unlock()
         if t1.isEmpty && hv == 0 { wn("walk \(wk): no C++ objects found from roots") }
+    }
+    func own() {
+        guard isOn, bzW.tk() else { return }
+        defer { bzW.fr() }
+        lk.lock(); let h = hpL; lk.unlock()
+        var tg = [UInt64]()
+        for r in h.prefix(12) {
+            if let x = r["object"] as? String, let v = UInt64(x.dropFirst(2), radix: 16), !tg.contains(v) { tg.append(v) }
+        }
+        guard !tg.isEmpty else { return }
+        let ti = TrIn.sh
+        let mx = 300
+        var nd = [trwn](repeating: trwn(), count: mx)
+        let n = Int(trw_refs(tg, UInt32(tg.count), &nd, UInt32(mx)))
+        var ow = [[String: Any]]()
+        var add = [UInt64]()
+        var kb = [trwn](repeating: trwn(), count: 24)
+        func kd(_ a: UInt64) -> [[String: Any]] {
+            let k = Int(trw_kids(a, &kb, 24))
+            var r = [[String: Any]]()
+            for j in 0..<k {
+                let c = kb[j]
+                r.append(["offset": Ut.hex(UInt(c.fl)), "addr": Ut.hex(UInt(c.a)), "vtable": c.vt >= UInt64(ti.bas) && c.vt < UInt64(ti.iend) ? Ut.hex(UInt(c.vt) - ti.bas) : "", "size": c.sz])
+                add.append(c.a)
+            }
+            return r
+        }
+        func snp(_ a: UInt64, _ tag: String) {
+            var b = [UInt8](repeating: 0, count: 0x300)
+            if trw_rd(a, &b, 0x300) != 0 && sns.count < 60 {
+                sns.append(["t": tm(trn()), "tag": tag, "object": Ut.hex(UInt(a)), "hex": b.map { String(format: "%02x", $0) }.joined()])
+            }
+        }
+        for t in tg {
+            snp(t, "hpObject")
+            add.append(t)
+        }
+        for i in 0..<n {
+            let d = nd[i]
+            let ti2 = Int(d.fl & 255)
+            var o: [String: Any] = ["owner": Ut.hex(UInt(d.a)), "ownerVtable": d.vt >= UInt64(ti.bas) && d.vt < UInt64(ti.iend) ? Ut.hex(UInt(d.vt) - ti.bas) : "", "size": d.sz,
+                                    "offsetInOwner": Ut.hex(UInt(d.fl >> 8)), "target": ti2 < tg.count ? Ut.hex(UInt(tg[ti2])) : ""]
+            if i < 16 { o["children"] = kd(d.a); snp(d.a, "owner") }
+            ow.append(o)
+            add.append(d.a)
+        }
+        var hk = [[String: Any]]()
+        for t in tg.prefix(6) { hk.append(["object": Ut.hex(UInt(t)), "children": kd(t)]) }
+        let ad = trf_add(add, UInt32(add.count))
+        lk.lock()
+        ows.append(["t": tm(trn()), "pass": owc, "targets": tg.map { Ut.hex(UInt($0)) }, "owners": ow, "hpObjectChildren": hk, "addedToTracker": ad])
+        if ows.count > 6 { ows.remove(at: 1) }
+        owc += 1
+        lk.unlock()
     }
     func ahk() {
         guard isOn, Cfg.sh.ahk else { return }

@@ -215,6 +215,41 @@ static inline const void * _Nullable hbin(id _Nullable b) {
     if (!hisb(b)) return NULL;
     return ((__bridge struct hbk *)b)->inv;
 }
+static inline id _Nullable hbcp(id _Nullable b) {
+    if (!hisb(b)) return b;
+    return [b copy];
+}
+static inline BOOL saf(void (^_Nonnull blk)(void)) {
+    @try { blk(); return YES; }
+    @catch (NSException *e) { NSLog(@"[Hexiar] saf: %@ %@", e.name, e.reason); return NO; }
+}
+typedef void (^hxb1)(id _Nullable);
+typedef void (^hxb2)(id _Nullable, id _Nullable);
+typedef void (^hxbi)(NSInteger, id _Nullable);
+typedef void (^hxb3)(id _Nullable, id _Nullable, id _Nullable);
+static inline id _Nullable hxw1(id _Nullable h, hxb1 _Nonnull pre) {
+    if (!h) return nil;
+    hxb1 o = (hxb1)h;
+    return [^(id a) { pre(a); o(a); } copy];
+}
+static inline id _Nullable hxw2(id _Nullable h, hxb2 _Nonnull pre) {
+    if (!h) return nil;
+    hxb2 o = (hxb2)h;
+    return [^(id a, id b) { pre(a, b); o(a, b); } copy];
+}
+static inline id _Nullable hxwi(id _Nullable h, hxbi _Nonnull pre) {
+    if (!h) return nil;
+    hxbi o = (hxbi)h;
+    return [^(NSInteger a, id b) { pre(a, b); o(a, b); } copy];
+}
+static inline id _Nullable hxw3(id _Nullable h, hxb3 _Nonnull pre) {
+    if (!h) return nil;
+    hxb3 o = (hxb3)h;
+    return [^(id a, id b, id c) { pre(a, b, c); o(a, b, c); } copy];
+}
+static inline BOOL hxtry(void (NS_NOESCAPE ^ _Nonnull f)(void)) {
+    @try { f(); return YES; } @catch (NSException *e) { return NO; }
+}
 static inline NSArray * _Nonnull hthr(void) {
     NSMutableArray *out = [NSMutableArray array];
     thread_act_array_t th = NULL;
@@ -998,4 +1033,5 @@ static inline NSDictionary * _Nonnull i2cd(const void * _Nonnull k, uintptr_t b)
 #import "CxBr.h"
 #import "VaBr.h"
 #import "TrBr.h"
+#import "MsBr.h"
 #endif

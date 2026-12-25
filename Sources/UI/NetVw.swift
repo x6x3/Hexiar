@@ -86,7 +86,7 @@ final class NtVC: Sub, UITableViewDataSource, UITableViewDelegate {
     }
     func tableView(_ t: UITableView, numberOfRowsInSection s: Int) -> Int { itms.count }
     func tableView(_ t: UITableView, cellForRowAt ip: IndexPath) -> UITableViewCell {
-        let c = t.dequeueReusableCell(withIdentifier: "c", for: ip) as! NCel
+        guard let c = t.dequeueReusableCell(withIdentifier: "c", for: ip) as? NCel else { return UITableViewCell() }
         c.conf(itms[ip.row]); return c
     }
     func tableView(_ t: UITableView, didSelectRowAt ip: IndexPath) {

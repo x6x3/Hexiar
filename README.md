@@ -48,7 +48,7 @@ To put Hexiar inside an app yourself, run `./build.sh`. It writes `build/Hexiar.
 
 ## Trace (v1.0.4)
 
-Frida-like tracing on jailbroken devices: hook functions by RVA (args, return, stack), watch memory, find HP/cooldown/gold/position values, walk pointer chains, and sample call frequency by phase. Results are saved in the `trace` section of dumps and the Trace screen export.
+Frida-like tracing on jailbroken devices: hook functions by RVA (args, return, stack), watch memory, find HP/cooldown/gold/position values, walk pointer chains, and sample call frequency by phase. Results are saved in the `trace` section of dumps and the dynamic dump (the manual Trace screen was removed in 1.0.6).
 
 ## Auto-trace (v1.0.5)
 

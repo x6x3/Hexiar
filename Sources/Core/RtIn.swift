@@ -14,7 +14,8 @@ final class DCx {
         return n
     }
     func addS(_ s: String, _ c: String) {
-        if sel[s] == nil { sel[s] = [c] } else if sel[s]!.count < 40 { sel[s]!.append(c) }
+        var l = sel[s] ?? []
+        if l.count < 40 { l.append(c); sel[s] = l }
     }
 }
 private func hpof(_ p: Protocol) -> [Protocol] {
@@ -209,7 +210,7 @@ enum RtIn {
         if let sup = class_getSuperclass(cls) { d["superclass"] = NSStringFromClass(sup) }
         d["chain"] = chn(cls)
         var img: String?
-        if let i = class_getImageName(cls) { img = String(cString: i); d["image"] = img! }
+        if let i = class_getImageName(cls) { let nm = String(cString: i); img = nm; d["image"] = nm }
         let cptr = unsafeBitCast(cls, to: UnsafeRawPointer.self)
         d["address"] = Ut.hex(UInt(bitPattern: cptr))
         if let l = loc(cptr) { d["offset"] = Ut.hex(l.off) }
@@ -411,7 +412,7 @@ enum Rndr {
         let pad = String(repeating: " ", count: ind)
         if let d = v as? [String: Any] {
             for k in d.keys.sorted() {
-                let val = d[k]!
+                guard let val = d[k] else { continue }
                 if val is [String: Any] || val is [Any] {
                     s += "\(pad)\(k):\n"
                     gen(val, ind + 2, &s)

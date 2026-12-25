@@ -178,7 +178,7 @@ final class BrVC: BAsk, UITableViewDataSource, UITableViewDelegate, UISearchBarD
     }
     func tableView(_ t: UITableView, numberOfRowsInSection s: Int) -> Int { dir == nil ? FBrw.sh.rts().count : itms.count }
     func tableView(_ t: UITableView, cellForRowAt ip: IndexPath) -> UITableViewCell {
-        let c = t.dequeueReusableCell(withIdentifier: "c", for: ip) as! BCel
+        guard let c = t.dequeueReusableCell(withIdentifier: "c", for: ip) as? BCel else { return UITableViewCell() }
         if dir == nil {
             let r = FBrw.sh.rts()[ip.row]
             c.ico.image = sym(r.1, 16)

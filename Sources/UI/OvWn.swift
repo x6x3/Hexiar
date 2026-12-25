@@ -222,6 +222,9 @@ class GCel: UITableViewCell {
     required init?(coder: NSCoder) { fatalError() }
 }
 final class OvWn: UIWindow {
+    override var isHidden: Bool {
+        didSet { if isHidden && !oldValue { MsEn.sh.ufrzAll() } }
+    }
     override func hitTest(_ pt: CGPoint, with event: UIEvent?) -> UIView? {
         let v = super.hitTest(pt, with: event)
         if v === self || v === rootViewController?.view { return nil }

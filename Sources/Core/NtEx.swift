@@ -108,19 +108,19 @@ enum NtEx {
         var skt = [String: [String: Any]]()
         for e in l where e.kind == "http" && !e.tm.isEmpty {
             var h = hst[e.host] ?? ["requests": 0, "reused": 0, "fresh": 0, "protocols": [String](), "keepAlive": [String](), "closeHdr": 0]
-            h["requests"] = (h["requests"] as! Int) + 1
-            if (e.tm["reused"] as? Bool) == true { h["reused"] = (h["reused"] as! Int) + 1 } else { h["fresh"] = (h["fresh"] as! Int) + 1 }
-            if let p = e.tm["protocol"] as? String, !(h["protocols"] as! [String]).contains(p) { h["protocols"] = (h["protocols"] as! [String]) + [p] }
+            h["requests"] = ((h["requests"] as? Int) ?? 0) + 1
+            if (e.tm["reused"] as? Bool) == true { h["reused"] = ((h["reused"] as? Int) ?? 0) + 1 } else { h["fresh"] = ((h["fresh"] as? Int) ?? 0) + 1 }
+            if let p = e.tm["protocol"] as? String, !((h["protocols"] as? [String]) ?? []).contains(p) { h["protocols"] = ((h["protocols"] as? [String]) ?? []) + [p] }
             let c = hv(e.rsH, "connection")?.lowercased()
-            if c == "close" { h["closeHdr"] = (h["closeHdr"] as! Int) + 1 }
-            var ka = h["keepAlive"] as! [String]
+            if c == "close" { h["closeHdr"] = ((h["closeHdr"] as? Int) ?? 0) + 1 }
+            var ka = (h["keepAlive"] as? [String]) ?? []
             if let k = hv(e.rsH, "keep-alive"), !ka.contains(k) { ka.append(k) }
             if c == "keep-alive", !ka.contains("Connection: keep-alive") { ka.append("Connection: keep-alive") }
             h["keepAlive"] = ka
             hst[e.host] = h
             if let id = e.tm["connId"] as? String {
                 var s = skt[id] ?? ["host": e.host, "requests": 0, "firstId": e.id, "protocol": e.tm["protocol"] ?? ""]
-                s["requests"] = (s["requests"] as! Int) + 1
+                s["requests"] = ((s["requests"] as? Int) ?? 0) + 1
                 s["lastId"] = e.id
                 skt[id] = s
             }
@@ -169,13 +169,12 @@ enum NtEx {
                 let b: BP = { me, h in
                     ev(me, ["dir": "send", "type": "ping", "opcode": 9])
                     let t0 = Date()
-                    let w: @convention(block) (AnyObject?) -> Void = { er in
+                    let w = hxw1(h) { er in
                         var d: [String: Any] = ["dir": "recv", "type": "pong", "opcode": 10, "rttMs": Int(Date().timeIntervalSince(t0) * 1000)]
                         if let x = er as? NSError { d["error"] = x.localizedDescription }
                         ev(me, d)
-                        unsafeBitCast(h, to: (@convention(block) (AnyObject?) -> Void).self)(er)
                     }
-                    f(me, p, unsafeBitCast(w, to: AnyObject.self))
+                    f(me, p, (w as AnyObject?) ?? h)
                 }
                 return b
             }

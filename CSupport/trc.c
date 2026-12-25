@@ -702,6 +702,63 @@ u32 trw_heap(u64 ilo, u64 ihi, u32 mn, u32 mx, trwn *out, u32 max) {
     }
     return c.n;
 }
+typedef struct { const u64 *tg; u32 nt, n, max; u64 lo, hi; trwn *o; u8 *bf; u64 dl; } trc2;
+static void trb(task_t t, void *cx, unsigned ty, vm_range_t *r, unsigned n) {
+    trc2 *x = (trc2 *)cx;
+    for (unsigned i = 0; i < n && x->n < x->max; i++) {
+        if (trn() > x->dl) return;
+        if (r[i].size < 0x40 || r[i].size > 0x4000 || (r[i].address & 7)) continue;
+        if (!trr((void *)r[i].address, x->bf, r[i].size)) continue;
+        int hit = -1;
+        u32 ho = 0;
+        for (size_t k = 0; k + 8 <= r[i].size && hit < 0; k += 8) {
+            u64 q;
+            memcpy(&q, x->bf + k, 8);
+            if (q < x->lo || q > x->hi) continue;
+            for (u32 j = 0; j < x->nt; j++) if (q == x->tg[j]) { hit = (int)j; ho = (u32)k; break; }
+        }
+        if (hit < 0 || r[i].address == x->tg[hit]) continue;
+        int self = 0;
+        for (u32 j = 0; j < x->nt; j++) if (x->tg[j] == r[i].address) self = 1;
+        if (self) continue;
+        u64 w = 0;
+        memcpy(&w, x->bf, 8);
+        trwn *o = &x->o[x->n++];
+        o->a = r[i].address; o->vt = w & TRM; o->sz = (u32)r[i].size; o->fl = (u32)hit | (ho << 8);
+    }
+}
+u32 trw_refs(const u64 *tg, u32 nt, trwn *out, u32 max) {
+    if (!nt || nt > 64) return 0;
+    vm_address_t *z = NULL;
+    unsigned zn = 0;
+    if (malloc_get_all_zones(0, NULL, &z, &zn) != KERN_SUCCESS || !z) return 0;
+    trc2 c = {tg, nt, 0, max, ~0ull, 0, out, (u8 *)malloc(0x4000), trn() + 4000000000ull};
+    if (!c.bf) return 0;
+    for (u32 j = 0; j < nt; j++) { if (tg[j] < c.lo) c.lo = tg[j]; if (tg[j] > c.hi) c.hi = tg[j]; }
+    for (unsigned i = 0; i < zn && c.n < max; i++) {
+        malloc_zone_t *zo = (malloc_zone_t *)z[i];
+        if (!zo || !zo->introspect || !zo->introspect->enumerator) continue;
+        zo->introspect->enumerator(mach_task_self(), &c, MALLOC_PTR_IN_USE_RANGE_TYPE, (vm_address_t)zo, twr, trb);
+    }
+    free(c.bf);
+    return c.n;
+}
+u32 trw_kids(u64 base, trwn *out, u32 max) {
+    u64 b[0x60];
+    if (!trr((void *)base, b, sizeof(b))) return 0;
+    u32 n = 0;
+    for (u32 i = 1; i < 0x60 && n < max; i++) {
+        u64 q = b[i];
+        if (q < 0x100000000ull || q >= 0x800000000000ull || (q & 7) || q == base) continue;
+        size_t s = malloc_size((const void *)q);
+        if (s < 0x30 || s > 0x2000) continue;
+        u64 w = 0;
+        trr((const void *)q, &w, 8);
+        out[n].a = q; out[n].vt = w & TRM; out[n].sz = (u32)s; out[n].fl = i * 8; n++;
+    }
+    return n;
+}
+int trw_rd(u64 a, void *o, u32 n) { return trr((const void *)a, o, n); }
 #define TF_OBJ 640
 #define TF_WIN 0x300
 #define TF_SL (TF_WIN / 4)

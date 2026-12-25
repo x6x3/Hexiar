@@ -179,11 +179,12 @@ final class DyRc {
                 m["count"] = (m["count"] as? Int ?? 0) + 1
                 m["last"] = t
                 cats[c] = m
-                let b = Int(t / iv)
+                let qd = t / iv
+                let b = qd.isFinite ? Int(max(-1e9, min(1e9, qd))) : 0
                 bkt[b, default: [:]][c, default: 0] += 1
             }
             let tml = bkt.keys.sorted().prefix(50_000).map { b -> [String: Any] in
-                let cc = bkt[b]!
+                let cc = bkt[b] ?? [:]
                 return ["t": (Double(b) * iv * 1000).rounded() / 1000, "count": cc.values.reduce(0, +), "cats": cc]
             }
             var dump: [String: Any] = [

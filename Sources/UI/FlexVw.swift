@@ -122,7 +122,7 @@ final class FxVC: Sub, UITableViewDataSource, UITableViewDelegate {
     }
     func tableView(_ t: UITableView, numberOfRowsInSection s: Int) -> Int { nds.count }
     func tableView(_ t: UITableView, cellForRowAt ip: IndexPath) -> UITableViewCell {
-        let c = t.dequeueReusableCell(withIdentifier: "c", for: ip) as! FNCl
+        guard let c = t.dequeueReusableCell(withIdentifier: "c", for: ip) as? FNCl else { return UITableViewCell() }
         let n = nds[ip.row]
         c.conf(n, sel: n.v === Flex.sh.sel)
         c.accessoryType = .detailButton
@@ -212,7 +212,7 @@ final class FxDt: Sub, UITableViewDataSource, UITableViewDelegate {
     }
     func tableView(_ t: UITableView, numberOfRowsInSection s: Int) -> Int { rows.count }
     func tableView(_ t: UITableView, cellForRowAt ip: IndexPath) -> UITableViewCell {
-        let c = t.dequeueReusableCell(withIdentifier: "c", for: ip) as! GCel
+        guard let c = t.dequeueReusableCell(withIdentifier: "c", for: ip) as? GCel else { return UITableViewCell() }
         let r = rows[ip.row]
         c.bLbl.isHidden = true
         c.tLbl.text = r.t

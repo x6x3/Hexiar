@@ -31,8 +31,6 @@ enum FlIn {
         if chs[k + ":" + n] == nil, chs.count < 600 { chs[k + ":" + n] = ["name": n, "kind": k, "via": w] }
         lk.unlock()
     }
-    typealias RB = @convention(block) (AnyObject?) -> Void
-    typealias HB = @convention(block) (AnyObject, @escaping RB) -> Void
     typealias CS = @convention(c) (AnyObject, Selector, AnyObject?) -> Void
     typealias BS = @convention(block) (AnyObject, AnyObject?) -> Void
     typealias CI = @convention(c) (AnyObject, Selector, NSString, AnyObject?, AnyObject?) -> Void
@@ -105,13 +103,12 @@ enum FlIn {
                         let n = chn(me)
                         reg(n, "method", "handler")
                         guard let h = h else { f(me, sl, nil); return }
-                        let orig = unsafeBitCast(h, to: HB.self)
-                        let w: HB = { call, res in
-                            let m = (hkvc(call, "method") as? String) ?? "?"
-                            log.add(["dir": "dart->native", "channel": n, "method": m, "args": sm(hkvc(call, "arguments") as AnyObject?)])
-                            orig(call, res)
+                        let w = hxw2(h) { call, _ in
+                            guard let c = call as AnyObject? else { return }
+                            let m = (hkvc(c, "method") as? String) ?? "?"
+                            log.add(["dir": "dart->native", "channel": n, "method": m, "args": sm(hkvc(c, "arguments") as AnyObject?)])
                         }
-                        f(me, sl, unsafeBitCast(w, to: AnyObject.self))
+                        f(me, sl, (w as AnyObject?) ?? h)
                     }
                     return b
                 }
