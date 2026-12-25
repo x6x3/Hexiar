@@ -808,7 +808,8 @@ final class Aut {
         }
         let tk = ["AppController", "GameView", "MetalView", "GLView", "EAGLView", "UnityView", "FlutterView", "RCTBridge", "RCTCxxBridge"]
         let bad = ["dealloc", "retain", "release", "autorelease", ".cxx_destruct", " init", "layoutSubviews", "drawRect", "setNeedsLayout", "setNeedsDisplay", "description", " hash", "isEqual", "supportedInterfaceOrientations", "shouldAutorotate"]
-        for (nm, r) in ti.mth() where oc < 24 && tk.contains(where: { nm.contains($0) }) {
+        let hs = tk.contains { objc_lookUpClass($0) != nil }
+        for (nm, r) in (hs ? ti.mth() : []) where oc < 24 && tk.contains(where: { nm.contains($0) }) {
             if bad.contains(where: { nm.contains($0) }) { continue }
             lk.lock(); let ex = ahs[r] != nil; lk.unlock()
             if ex || !sz(r) { continue }

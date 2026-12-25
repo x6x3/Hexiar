@@ -434,9 +434,10 @@ final class TrIn {
         guard let l = objc_copyClassNamesForImage(c, &n) else { return o }
         for k in 0..<Int(n) {
             let cn = String(cString: l[k])
-            guard let cl = NSClassFromString(cn) else { continue }
+            guard let cl = objc_lookUpClass(l[k]), hcin(cl), hsfc(cl) else { continue }
+            let mc: AnyClass? = hmcl(cl)
             for (mt, pf) in [(false, "-"), (true, "+")] {
-                guard let kc: AnyClass = mt ? object_getClass(cl) : cl else { continue }
+                guard let kc: AnyClass = mt ? mc : cl else { continue }
                 var mn: UInt32 = 0
                 guard let ms = class_copyMethodList(kc, &mn) else { continue }
                 for j in 0..<Int(mn) {

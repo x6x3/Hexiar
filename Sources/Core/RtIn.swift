@@ -222,7 +222,7 @@ enum RtIn {
         let ps = hprt(cls) as? [Protocol] ?? []
         d["protocols"] = ps.map { p in cx?.addP(p) ?? NSStringFromProtocol(p) }
         d["instanceMethods"] = mths(of: cls, img: img, cx: cx, cn: name)
-        if let meta = object_getClass(cls) { d["classMethods"] = mths(of: meta, img: img, cx: cx, cn: "+" + name) }
+        if let meta = hmcl(cls) { d["classMethods"] = mths(of: meta, img: img, cx: cx, cn: "+" + name) }
         d["properties"] = prp(cls)
         d["ivars"] = ivs(cls)
         return d

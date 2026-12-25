@@ -1,4 +1,4 @@
-import Foundation
+import UIKit
 import Security
 import CommonCrypto
 struct NEnt {
@@ -31,6 +31,26 @@ struct NEnt {
     var dec: String?
     var dsz = 0
     var pin = false
+    var gql: String?
+    var did: String?
+    var srf: String?
+    var cat: String {
+        if kind == "ws" || kind == "socket" { return "other" }
+        let p = path.lowercased()
+        if gql != nil || p.contains("graphql") { return "graphql" }
+        let m = (mime ?? NtEx.hv(rsH, "content-type") ?? "").lowercased()
+        let h = host.lowercased()
+        if m.hasPrefix("image/") || m.hasPrefix("video/") || m.hasPrefix("audio/") { return "media" }
+        if h.hasSuffix("fbcdn.net") || h.hasSuffix("cdninstagram.com") || h.hasSuffix("fbsbx.com") { return "media" }
+        for x in [".jpg", ".jpeg", ".png", ".webp", ".gif", ".heic", ".mp4", ".m4v", ".mov", ".m4a", ".mp3", ".aac", ".m3u8", ".ts"] where p.hasSuffix(x) { return "media" }
+        if p.contains("/api/") || p.hasPrefix("/api") || p.hasPrefix("/v1") || p.hasPrefix("/v2") || m.contains("json") { return "api" }
+        return "other"
+    }
+    var isErr: Bool { error != nil || (code ?? 0) >= 400 }
+    var title: String {
+        if let g = gql, !g.isEmpty { return g }
+        return path.isEmpty ? url : path
+    }
     var host: String { URL(string: url)?.host ?? url }
     var path: String {
         guard let u = URL(string: url) else { return url }
@@ -55,7 +75,7 @@ struct NEnt {
     }
     func dict() -> [String: Any] {
         var d: [String: Any] = [
-            "id": id, "correlationId": cid, "kind": kind,
+            "id": id, "correlationId": cid, "kind": kind, "category": cat,
             "timestamp": Ut.iso(beg), "url": url, "host": host, "path": path,
             "method": mtd, "requestHeaders": rqH, "responseHeaders": rsH,
             "requestSize": rqSz, "responseSize": rsSz, "finished": fin
@@ -83,6 +103,9 @@ struct NEnt {
         if let v = ecod { d["errorCode"] = v }
         if let v = dec { d["decompressed"] = ["encoding": v, "decodedSize": dsz] as [String: Any] }
         if pin { d["pinningBlocked"] = true }
+        if let v = gql { d["graphqlName"] = v }
+        if let v = did { d["graphqlDocId"] = v }
+        if let v = srf { d["surface"] = v }
         if !chn.isEmpty { d["chain"] = chn }
         if let p = tm["protocol"] as? String { d["protocol"] = p }
         let rc = NtU.ckp(NtEx.hv(rqH, "cookie")), sc = NtU.rck(rsH, url).map { NtU.cdc($0) }
@@ -205,7 +228,29 @@ final class NLog {
     private let lock = NSLock()
     private var itms: [NEnt] = []
     private var nId = 1
-    private let maxE = 5000
+    private let maxE = 1000
+    private let bud = 48 * 1024 * 1024
+    private var wst = Date.distantPast
+    private var wct = 0
+    var drp = 0
+    private var mwo: NSObjectProtocol?
+    init() {
+        mwo = NotificationCenter.default.addObserver(forName: UIApplication.didReceiveMemoryWarningNotification, object: nil, queue: nil) { [weak self] _ in self?.shd() }
+    }
+    private func shd() {
+        lock.lock()
+        for i in 0..<(itms.count / 2) { itms[i].rqB = nil; itms[i].rsB = nil }
+        lock.unlock()
+    }
+    private func byt() -> Int { itms.reduce(0) { $0 + ($1.rqB?.utf8.count ?? 0) + ($1.rsB?.utf8.count ?? 0) } }
+    private func evc() {
+        if itms.count > maxE { itms.removeFirst(itms.count - maxE) }
+        var b = byt()
+        while b > bud, itms.count > 1 {
+            b -= (itms[0].rqB?.utf8.count ?? 0) + (itms[0].rsB?.utf8.count ?? 0)
+            itms.removeFirst()
+        }
+    }
     var ents: [NEnt] { lock.lock(); defer { lock.unlock() }; return itms }
     func ents(snc date: Date) -> [NEnt] { ents.filter { $0.beg >= date } }
     func snp(_ date: Date, _ wait: TimeInterval) -> [NEnt]? {
@@ -215,19 +260,26 @@ final class NLog {
     }
     func add(url: String, mtd: String, hdr: [String: String], body: String?, kind: String = "http",
              from: Int? = nil, cll: [String] = [], rqSz: Int = 0) -> Int {
+        let now = Date()
         lock.lock()
+        if now.timeIntervalSince(wst) >= 1 { wst = now; wct = 0 }
+        if wct >= 100 { drp += 1; lock.unlock(); return -1 }
+        wct += 1
         let id = nId; nId += 1
-        var e = NEnt(id: id, beg: Date(), url: url, mtd: mtd, rqH: hdr, rqB: body)
-        e.kind = kind; e.rdf = from; e.cll = cll; e.rqSz = rqSz
+        lock.unlock()
+        let (gn, gd) = NtGq.scan(url, hdr, body)
+        var e = NEnt(id: id, beg: now, url: url, mtd: mtd, rqH: hdr, rqB: body)
+        e.kind = kind; e.rdf = from; e.cll = cll; e.rqSz = rqSz; e.gql = gn; e.did = gd
+        lock.lock()
         itms.append(e)
-        if itms.count > maxE { itms.removeFirst(itms.count - maxE) }
+        evc()
         lock.unlock()
         ntf()
         return id
     }
     func upd(_ id: Int, _ f: (inout NEnt) -> Void) {
         lock.lock()
-        if let i = itms.lastIndex(where: { $0.id == id }) { f(&itms[i]) }
+        if id > 0, let i = itms.lastIndex(where: { $0.id == id }) { f(&itms[i]); evc() }
         lock.unlock()
         ntf()
     }
@@ -331,7 +383,7 @@ final class NtIn {
     }
     func diag() -> [String: Any] {
         lock.lock(); defer { lock.unlock() }
-        return ["counters": dlg, "log": dln, "mode": Cfg.sh.prx ? "proxy" : "passive"]
+        return ["counters": dlg, "log": dln, "mode": Cfg.sh.prx ? "proxy" : "passive", "rateDropped": NLog.sh.drp]
     }
     func gpx() {
         guard prx else { return }
@@ -566,6 +618,7 @@ final class NtIn {
         ps.web()
         ps.wch()
         NtSk.ini()
+        NtTg.ini()
         log("setup done mode=\(prx ? "proxy" : "passive")")
     }
     private func wsh() {
@@ -754,7 +807,7 @@ final class NPrt: URLProtocol, URLSessionDataDelegate {
     }
     func urlSession(_ s: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
         tot += data.count
-        if rcv.count < 4_000_000 { rcv.append(data) }
+        if rcv.count < 262_144 { rcv.append(data.prefix(262_144 - rcv.count)) }
         client?.urlProtocol(self, didLoad: data)
     }
     func urlSession(_ s: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,

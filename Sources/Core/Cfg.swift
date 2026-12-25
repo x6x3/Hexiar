@@ -5,7 +5,7 @@ enum Fmt: String {
 }
 final class Cfg {
     static let sh = Cfg()
-    static let ver = "1.1.0"
+    static let ver = "1.2.0"
     private let d = UserDefaults.standard
     private func k(_ s: String) -> String { "Hexiar." + s }
     var aRec: Bool {

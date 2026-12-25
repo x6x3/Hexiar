@@ -3,7 +3,7 @@ import ObjectiveC
 enum Swzl {
     @discardableResult
     static func sw(_ cls: AnyClass, _ orig: Selector, _ repl: Selector, cm: Bool = false) -> Bool {
-        guard let target: AnyClass = cm ? object_getClass(cls) : cls else { return false }
+        guard let target: AnyClass = cm ? hmcl(cls) : cls else { return false }
         guard let om = class_getInstanceMethod(target, orig),
               let sm = class_getInstanceMethod(target, repl) else { return false }
         let add = class_addMethod(target, orig, method_getImplementation(sm), method_getTypeEncoding(sm))
@@ -16,7 +16,7 @@ enum Swzl {
     }
     @discardableResult
     static func hk(_ cls: AnyClass, _ sel: Selector, meta: Bool = false, _ mk: (IMP) -> Any) -> Bool {
-        guard let tgt: AnyClass = meta ? object_getClass(cls) : cls else { return false }
+        guard let tgt: AnyClass = meta ? hmcl(cls) : cls else { return false }
         guard let m = class_getInstanceMethod(tgt, sel) else { return false }
         let orig = method_getImplementation(m)
         let imp = imp_implementationWithBlock(mk(orig))
@@ -48,7 +48,7 @@ enum Ut {
     static func rect(_ r: CGRect) -> String {
         String(format: "{%.1f,%.1f,%.1f,%.1f}", r.origin.x, r.origin.y, r.size.width, r.size.height)
     }
-    static func bstr(_ data: Data?, lim: Int = 512 * 1024) -> String? {
+    static func bstr(_ data: Data?, lim: Int = 256 * 1024) -> String? {
         guard let data = data, !data.isEmpty else { return nil }
         let slc = data.count > lim ? data.prefix(lim) : data
         if let s = String(data: slc, encoding: .utf8) {

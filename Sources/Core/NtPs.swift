@@ -42,7 +42,7 @@ final class NtPs {
         guard let c = NSClassFromString(sp.cn) else { return false }
         let s = NSSelectorFromString(sp.sel)
         guard Swzl.hk(c, s, meta: sp.meta, sp.mk) else { return false }
-        let t: AnyClass? = sp.meta ? object_getClass(c) : c
+        let t: AnyClass? = sp.meta ? hmcl(c) : c
         if let t = t, let m = class_getInstanceMethod(t, s) { sp.imp = method_getImplementation(m) }
         NtIn.sh.cnt("hooks")
         return true
@@ -64,7 +64,7 @@ final class NtPs {
             if sp.imp == nil {
                 if sp.trs < 30 { sp.trs += 1; if inst(&sp) { NtIn.sh.log("hook retried ok \(sp.cn) \(sp.sel)"); NtIn.sh.cnt("retried") } }
             } else if sp.dft < 2, let c = NSClassFromString(sp.cn) {
-                let t: AnyClass? = sp.meta ? object_getClass(c) : c
+                let t: AnyClass? = sp.meta ? hmcl(c) : c
                 if let t = t, let m = class_getInstanceMethod(t, NSSelectorFromString(sp.sel)), method_getImplementation(m) != sp.imp {
                     NtIn.sh.log("hook drift \(sp.cn) \(sp.sel)")
                     NtIn.sh.cnt("drift")
@@ -240,7 +240,7 @@ final class NtPs {
         guard sc == "http" || sc == "https" || sc == "ws" || sc == "wss" else { return 0 }
         let us = u.absoluteString
         var body = req.httpBody ?? b.up
-        if let x = body, x.count > 4_000_000 { body = x.prefix(4_000_000) }
+        if let x = body, x.count > 262_144 { body = x.prefix(262_144) }
         let ws = (t is URLSessionWebSocketTask) || sc == "ws" || sc == "wss"
         b.id = NLog.sh.add(url: us, mtd: ws ? "WS" : (req.httpMethod ?? "GET"), hdr: req.allHTTPHeaderFields ?? [:],
                                body: Ut.bstr(body), kind: ws ? "ws" : "http", cll: NtIn.sh.cll(us), rqSz: body?.count ?? 0)
@@ -261,7 +261,7 @@ final class NtPs {
         guard let b = box(t, make: false) else { NtIn.sh.cnt("orphanData"); return }
         guard let d = x as? Data else { return }
         b.tot += d.count
-        if b.data.count < 4_000_000 { b.data.append(d) }
+        if b.data.count < 262_144 { b.data.append(d.prefix(262_144 - b.data.count)) }
     }
     func dlf(_ t: AnyObject, _ x: AnyObject?) {
         guard let b = box(t, make: false), let u = x as? URL else { return }
@@ -271,7 +271,7 @@ final class NtPs {
     static func rd(_ u: URL) -> Data? {
         guard let h = try? FileHandle(forReadingFrom: u) else { return nil }
         defer { try? h.close() }
-        return try? h.read(upToCount: 512 * 1024)
+        return try? h.read(upToCount: 256 * 1024)
     }
     func cmp(_ t: AnyObject, _ e: Error?) {
         guard let st = t as? URLSessionTask, let b = box(t, make: false) else { NtIn.sh.cnt("orphanComplete"); return }

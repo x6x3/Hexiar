@@ -429,7 +429,7 @@ enum Hk {
     static func ins(_ cls: AnyClass) {
         if let p = class_getImageName(cls), RtIn.isy(String(cString: p)) { return }
         for meta in [false, true] {
-            guard let t: AnyClass = meta ? object_getClass(cls) : cls else { continue }
+            guard let t: AnyClass = meta ? hmcl(cls) : cls else { continue }
             var n: UInt32 = 0
             guard let l = class_copyMethodList(t, &n) else { continue }
             defer { free(l) }

@@ -10,7 +10,7 @@ enum NtU {
     private static func dcd(_ d: Data, _ alg: compression_algorithm) -> Data? {
         if d.isEmpty { return nil }
         var cap = max(65536, d.count * 8)
-        let lim = 64 * 1024 * 1024
+        let lim = 8 * 1024 * 1024
         while cap <= lim {
             let buf = UnsafeMutablePointer<UInt8>.allocate(capacity: cap)
             defer { buf.deallocate() }

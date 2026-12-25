@@ -31,6 +31,9 @@ static inline BOOL hsfn(const char * _Nonnull n) {
     if (strstr(n, "KVO") && strstr(n, "Internal")) return NO;
     return YES;
 }
+static inline Class _Nullable hmcl(Class _Nonnull cls) {
+    return objc_getMetaClass(class_getName(cls));
+}
 static inline BOOL hsfc(Class _Nonnull cls) {
     return hsfn(class_getName(cls));
 }
