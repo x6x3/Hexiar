@@ -10,6 +10,10 @@
 #include <mach/mach.h>
 #include <mach-o/dyld.h>
 #include <mach-o/loader.h>
+#include <malloc/malloc.h>
+#include <sys/socket.h>
+#include <netinet/in.h>
+#include <arpa/inet.h>
 #include "../Sources/Helpers/TrBr.h"
 #define TRM 0x0000007fffffffffull
 #define TR_RN 16384
@@ -527,4 +531,489 @@ void trm_clr(void) {
     free(tmA); free(tmV);
     tmA = tmV = NULL; tmN = 0; tmX = 0;
     pthread_mutex_unlock(&tmL);
+}
+
+u64 trs_fnof(u64 pc) { return tfs(pc); }
+int trh_safe(u64 tgt) {
+    u32 w[40];
+    u32 n = 40;
+    if (!trr((void *)tgt, w, sizeof(w))) { n = 12; if (!trr((void *)tgt, w, n * 4)) return 0; }
+    int w8 = 0;
+    for (u32 i = 0; i < n; i++) {
+        u32 x = w[i];
+        u32 rd = x & 31, rn = (x >> 5) & 31, rm = (x >> 16) & 31, r2 = (x >> 10) & 31;
+        int rr = 0, rw = 0;
+        if ((x & 0xfc000000) == 0x14000000 || (x & 0xfc000000) == 0x94000000 || (x >> 25) == 0x6b) break;
+        if (((x >> 27) & 1) && !((x >> 25) & 1)) {
+            int ld = (x >> 22) & 1, v = (x >> 26) & 1, pr = ((x >> 27) & 7) == 5;
+            rr |= rn == 8;
+            if (!v) {
+                if (ld) rw |= rd == 8; else rr |= rd == 8;
+                if (pr) { if (ld) rw |= r2 == 8; else rr |= r2 == 8; }
+                if (!pr && ((x >> 21) & 1) && ((x >> 10) & 3) == 2) rr |= rm == 8;
+            } else {
+                int q = pr ? (((x >> 30) & 3) == 2) : (((x >> 23) & 1) && ((x >> 30) & 3) == 0);
+                if (!ld && q && (rd < 8 || (pr && r2 < 8))) return 0;
+            }
+        } else if (((x >> 26) & 7) == 4) {
+            u32 sc = (x >> 23) & 7;
+            if (sc >= 2 && sc != 5) rr |= rn == 8;
+            if (sc == 7) rr |= rm == 8;
+            rw = rd == 8;
+        } else if (((x >> 26) & 7) == 5) {
+            if ((x & 0x7e000000) == 0x34000000 || (x & 0x7e000000) == 0x36000000) rr |= rd == 8;
+        } else if (((x >> 25) & 7) == 5) {
+            rr |= rn == 8 || rm == 8 || (((x >> 24) & 0x1f) == 0x1b && r2 == 8);
+            rw = rd == 8;
+        } else if (((x >> 25) & 7) == 7) {
+            if (!((x >> 28) & 1) && ((x >> 30) & 1) && (rn < 8 || rm < 8)) return 0;
+            rr |= rn == 8 || rm == 8;
+        }
+        if (rr && !w8) return 0;
+        if (rw) w8 = 1;
+    }
+    return 1;
+}
+void trs_rate(u32 hz) {
+    if (hz < 10) hz = 10;
+    if (hz > 1000) hz = 1000;
+    tsUs = 1000000 / hz;
+}
+typedef uint8_t u8;
+#define TW_MX 12000
+static int twh(u64 w) { return w >= 0x100000000ull && w < 0x800000000000ull && !(w & 7); }
+static int twi(u64 *h, u64 k) {
+    u32 i = (u32)((k >> 3) * 0x9E3779B1u) & 65535;
+    for (u32 j = 0; j < 65536; j++) {
+        u64 *p = &h[(i + j) & 65535];
+        if (!*p) { *p = k; return 1; }
+        if (*p == k) return 0;
+    }
+    return 0;
+}
+u32 trw_reg(const u64 *roots, u32 nr, u32 dp, u64 ilo, u64 ihi, trwn *out, u32 max) {
+    u64 *sn = (u64 *)calloc(65536, 8);
+    u64 *qa = (u64 *)malloc(TW_MX * 8);
+    u8 *qd = (u8 *)malloc(TW_MX);
+    u8 *qf = (u8 *)malloc(TW_MX);
+    u8 *bf = (u8 *)malloc(0x400);
+    u32 qh = 0, qt = 0, no = 0;
+    u64 dl = trn() + 1500000000ull;
+    u32 bud = 300000;
+    if (!sn || !qa || !qd || !qf || !bf) goto done;
+    for (u32 i = 0; i < nr && qt < TW_MX; i++) {
+        if (twh(roots[i]) && twi(sn, roots[i])) { qa[qt] = roots[i]; qd[qt] = 0; qf[qt] = 8; qt++; }
+    }
+    while (qh < qt && no < max) {
+        if ((no & 63) == 0 && trn() > dl) break;
+        u64 a = qa[qh];
+        u32 d = qd[qh], fl = qf[qh];
+        qh++;
+        u32 n = 0x400;
+        if (!trr((void *)a, bf, n)) { n = 0x80; if (!trr((void *)a, bf, n)) continue; }
+        u64 *w = (u64 *)bf;
+        u32 nw = n / 8;
+        u64 vt = w[0] & TRM;
+        int im = vt >= ilo && vt < ihi;
+        int sy = !im && vt >= 0x180000000ull && vt < 0x400000000ull && !(fl & 8);
+        trwn *o = &out[no++];
+        o->a = a; o->vt = im ? vt : 0; o->sz = n;
+        o->fl = (im ? 1 : 0) | (fl & 2) | (sy ? 4 : 0) | (d << 8);
+        if (d >= dp || sy) continue;
+        int nv = 0;
+        for (u32 i = 0; i + 2 < nw && nv < 4 && bud > 600; i++) {
+            u64 b = w[i], e = w[i + 1], c = w[i + 2];
+            if (!twh(b) || !twh(e) || !twh(c) || b >= e || e > c || c - b > 0x800000) continue;
+            u64 len = e - b;
+            int hit = 0;
+            bud -= 40;
+            for (u32 st = 8; st <= 16 && !hit; st += 8) {
+                if (len % st) continue;
+                u64 ne = len / st;
+                if (ne < 1 || ne > 1024) continue;
+                u32 tot = ne < 32 ? (u32)ne : 32, good = 0;
+                for (u32 k = 0; k < tot; k++) {
+                    u64 p;
+                    if (!trr((void *)(b + k * st), &p, 8)) break;
+                    if (twh(p)) good++;
+                }
+                if (good < 1 || good * 10 < tot * 7) continue;
+                hit = 1;
+                bud = bud > 520 ? bud - 520 : 0;
+                for (u64 k = 0; k < ne && k < 512; k++) {
+                    u64 p;
+                    if (!trr((void *)(b + k * st), &p, 8)) break;
+                    if (twh(p) && qt < TW_MX && twi(sn, p)) { qa[qt] = p; qd[qt] = (u8)(d + 1); qf[qt] = 2; qt++; }
+                }
+            }
+            for (u32 st = 24; st <= 512 && !hit; st += 8) {
+                if (len % st) continue;
+                u64 ne = len / st;
+                if (ne < 3 || ne > 256) continue;
+                u32 tot = ne < 8 ? (u32)ne : 8, good = 0;
+                for (u32 k = 0; k < tot; k++) {
+                    u64 p;
+                    if (!trr((void *)(b + k * st), &p, 8)) break;
+                    p &= TRM;
+                    if (p >= ilo && p < ihi) good++;
+                }
+                if (good < 3 || good * 10 < tot * 8) continue;
+                hit = 1;
+                for (u64 k = 0; k < ne && qt < TW_MX; k++) {
+                    u64 ea = b + k * st;
+                    if (twi(sn, ea)) { qa[qt] = ea; qd[qt] = (u8)(d + 1); qf[qt] = 2; qt++; }
+                }
+            }
+            if (hit) nv++;
+        }
+        for (u32 i = 1; i < nw; i++) {
+            u64 p = w[i];
+            if (twh(p) && qt < TW_MX - 1200 && twi(sn, p)) { qa[qt] = p; qd[qt] = (u8)(d + 1); qf[qt] = 0; qt++; }
+        }
+    }
+done:
+    free(sn); free(qa); free(qd); free(qf); free(bf);
+    return no;
+}
+typedef struct { u64 ilo, ihi; u32 mn, mx, n, max; trwn *o; u64 dl; } twc;
+static kern_return_t twr(task_t t, vm_address_t a, vm_size_t s, void **o) { *o = (void *)a; return KERN_SUCCESS; }
+static void twb(task_t t, void *cx, unsigned ty, vm_range_t *r, unsigned n) {
+    twc *x = (twc *)cx;
+    if (trn() > x->dl) { x->n = x->n; return; }
+    for (unsigned i = 0; i < n && x->n < x->max; i++) {
+        if (r[i].size < x->mn || r[i].size > x->mx || (r[i].address & 7)) continue;
+        u64 w;
+        if (!trr((void *)r[i].address, &w, 8)) continue;
+        w &= TRM;
+        if (w < x->ilo || w >= x->ihi) continue;
+        trwn *o = &x->o[x->n++];
+        o->a = r[i].address; o->vt = w; o->sz = (u32)r[i].size; o->fl = 1;
+    }
+}
+u32 trw_heap(u64 ilo, u64 ihi, u32 mn, u32 mx, trwn *out, u32 max) {
+    vm_address_t *z = NULL;
+    unsigned zn = 0;
+    if (malloc_get_all_zones(0, NULL, &z, &zn) != KERN_SUCCESS || !z) return 0;
+    twc c = {ilo, ihi, mn, mx, 0, max, out, trn() + 3000000000ull};
+    for (unsigned i = 0; i < zn && c.n < max; i++) {
+        malloc_zone_t *zo = (malloc_zone_t *)z[i];
+        if (!zo || !zo->introspect || !zo->introspect->enumerator) continue;
+        zo->introspect->enumerator(mach_task_self(), &c, MALLOC_PTR_IN_USE_RANGE_TYPE, (vm_address_t)zo, twr, twb);
+    }
+    return c.n;
+}
+#define TF_OBJ 640
+#define TF_WIN 0x300
+#define TF_SL (TF_WIN / 4)
+typedef struct { u64 a; u32 fail, dead, init, sz; } tgo;
+static tgo tgO[TF_OBJ];
+static trfd *tgS;
+static u32 tgN;
+static u64 tgH[2048];
+static pthread_mutex_t tgL = PTHREAD_MUTEX_INITIALIZER;
+static u64 tfT0, tfTk, tfCg;
+static u32 tfAl;
+static inline float tff(u32 r) { float f; memcpy(&f, &r, 4); return f; }
+static inline int tfv(float f) { return isfinite(f) && fabsf(f) < 1e7f && (f == 0 || fabsf(f) > 1e-6f); }
+static void tfi(trfd *s, u32 ms, u32 d, u32 gk) {
+    s->sinc++; s->ssum += d; s->gk |= gk;
+    if (s->lti) {
+        u32 g = ms - s->lti;
+        if (g >= 250 && g <= 2000) { s->sper++; s->sgap += g; }
+    }
+    s->lti = ms;
+}
+static void tfe(trfd *s, float fn) {
+    if (s->rlen >= 3 && s->lt > s->rt0) {
+        float du = (float)(s->lt - s->rt0) / 1000.f, dd = fabsf(s->runl - s->run0);
+        if (du >= 0.4f && dd > 0.05f) {
+            s->crate = dd / du;
+            if (s->rdir == 1) {
+                if (s->runl <= 0.1f * s->run0 + 0.05f) {
+                    s->cdn++;
+                    if (s->jmv > 0 && fabsf(s->run0 - s->jmv) <= 0.15f * s->jmv) s->cdk++;
+                } else s->cdp++;
+            } else if (s->rdir == 2 && fn <= 0.1f * s->runl) s->cun++;
+        }
+    }
+    s->rdir = 0; s->rlen = 0;
+}
+static void tfc(trfd *s, u32 nw, u32 ms, u32 g) {
+    u32 od = s->raw;
+    s->raw = nw;
+    float fo = tff(od), fn = tff(nw);
+    int fok = tfv(fo) && tfv(fn);
+    if (!s->nch && tfv(fo)) { s->mn = fo; s->mx = fo; }
+    s->nch++;
+    if (g == 1) s->chm++; else if (g == 0) s->chi++; else if (g == 2) s->cha++;
+    if (fok) {
+        float d = fn - fo, th = fmaxf(2.f, 0.25f * fabsf(fo));
+        if (fn < s->mn) s->mn = fn;
+        if (fn > s->mx) s->mx = fn;
+        s->sad += fabsf(d);
+        if (d > 0) s->up++; else if (d < 0) s->dn++;
+        if (d <= -1.f && fo <= 10000.f && fn >= 0.f) s->drp++;
+        if (fo == floorf(fo) && fn == floorf(fn) && fo >= 0 && fn < 1e6f) {
+            if (d >= 1.f && d <= 10.f) tfi(s, ms, (u32)d, 2);
+            else if (d <= -10.f) s->big++;
+        }
+        if (d > 0 && fo <= 0.05f && fn >= 0.5f && fn <= 3000.f) {
+            tfe(s, fn); s->jup++; s->jmv = fn;
+        } else if (d < 0 && d >= -th) {
+            if (s->rdir != 1) { tfe(s, fn); s->rdir = 1; s->run0 = fo; s->rt0 = s->lt ? s->lt : ms; }
+            s->rlen++; s->runl = fn;
+        } else if (d > 0 && d <= th) {
+            if (s->rdir != 2) { tfe(s, fn); s->rdir = 2; s->run0 = fo; s->rt0 = s->lt ? s->lt : ms; }
+            s->rlen++; s->runl = fn;
+        } else tfe(s, fn);
+    }
+    int32_t io = (int32_t)od, in = (int32_t)nw;
+    if (io >= 0 && in >= 0 && in < 1000000 && io < 1000000) {
+        int64_t di = (int64_t)in - io;
+        if (di >= 1 && di <= 10) tfi(s, ms, (u32)di, 1);
+        else if (di <= -10) s->big++;
+    }
+    s->lt = ms ? ms : 1;
+}
+static int tfh(u64 a) {
+    u32 i = (u32)((a >> 3) * 0x9E3779B1u) & 2047;
+    for (u32 j = 0; j < 2048; j++) {
+        u64 *p = &tgH[(i + j) & 2047];
+        if (!*p) { *p = a; return 1; }
+        if (*p == a) return 0;
+    }
+    return 0;
+}
+u32 trf_add(const u64 *a, u32 n) {
+    pthread_mutex_lock(&tgL);
+    if (!tgS) { tgS = (trfd *)calloc((size_t)TF_OBJ * TF_SL, sizeof(trfd)); if (tgS) tfT0 = trn(); }
+    u32 k = 0;
+    for (u32 i = 0; i < n && tgS && tgN < TF_OBJ; i++) {
+        if (!a[i] || (a[i] & 3)) continue;
+        if (!tfh(a[i])) continue;
+        memset(&tgO[tgN], 0, sizeof(tgo));
+        tgO[tgN].a = a[i];
+        tgN++; k++;
+    }
+    pthread_mutex_unlock(&tgL);
+    return k;
+}
+u32 trf_tick(void) {
+    if (pthread_mutex_trylock(&tgL)) return 0;
+    if (!tgS) { pthread_mutex_unlock(&tgL); return 0; }
+    u64 now = trn();
+    u32 ms = (u32)((now - tfT0) / 1000000ull);
+    u32 lb = tsLb & 7;
+    u32 g = lb == 1 ? 1 : (lb == 0 ? 0 : ((lb == 2 || lb == 3 || lb == 6) ? 2 : 3));
+    u32 chg = 0, al = 0;
+    u32 buf[TF_SL];
+    for (u32 i = 0; i < tgN; i++) {
+        tgo *o = &tgO[i];
+        if (o->dead) continue;
+        u32 n = o->sz ? o->sz : TF_WIN;
+        if (!trr((void *)o->a, buf, n)) {
+            if (n == TF_WIN && trr((void *)o->a, buf, 0x100)) { o->sz = 0x100; n = 0x100; }
+            else { if (++o->fail >= 5) o->dead = 1; continue; }
+        }
+        al++;
+        o->fail = 0;
+        trfd *s = &tgS[(size_t)i * TF_SL];
+        u32 sl = n / 4;
+        if (!o->init) { for (u32 k = 0; k < sl; k++) s[k].raw = buf[k]; o->init = 1; continue; }
+        for (u32 k = 0; k < sl; k++) {
+            if (buf[k] == s[k].raw) continue;
+            tfc(&s[k], buf[k], ms, g);
+            chg++;
+        }
+    }
+    tfTk++; tfCg += chg; tfAl = al;
+    pthread_mutex_unlock(&tgL);
+    return chg;
+}
+u32 trf_sum(trfs *out, u32 max, u32 minch) {
+    pthread_mutex_lock(&tgL);
+    u32 n = 0;
+    for (u32 i = 0; tgS && i < tgN && n < max; i++) {
+        trfd *s = &tgS[(size_t)i * TF_SL];
+        u32 sl = (tgO[i].sz ? tgO[i].sz : TF_WIN) / 4;
+        for (u32 k = 0; k < sl && n < max; k++) {
+            if (s[k].nch < minch) continue;
+            out[n].addr = tgO[i].a + k * 4; out[n].obj = i; out[n].off = k * 4; out[n].d = s[k];
+            if (out[n].d.rdir == 1) tfe(&out[n].d, 0);
+            n++;
+        }
+    }
+    pthread_mutex_unlock(&tgL);
+    return n;
+}
+int trf_slot(u32 obj, u32 off, trfd *out) {
+    int r = 0;
+    pthread_mutex_lock(&tgL);
+    if (tgS && obj < tgN && off < (tgO[obj].sz ? tgO[obj].sz : TF_WIN) && tgO[obj].init) { *out = tgS[(size_t)obj * TF_SL + off / 4]; r = 1; }
+    pthread_mutex_unlock(&tgL);
+    return r;
+}
+int trf_obj(u32 i, u64 *a, u32 *sz) {
+    int r = 0;
+    pthread_mutex_lock(&tgL);
+    if (i < tgN) { *a = tgO[i].a; *sz = tgO[i].dead ? 0 : (tgO[i].sz ? tgO[i].sz : TF_WIN); r = 1; }
+    pthread_mutex_unlock(&tgL);
+    return r;
+}
+u32 trf_nobj(void) { return tgN; }
+void trf_stat(u32 *al, u64 *tk, u64 *cg) { *al = tfAl; *tk = tfTk; *cg = tfCg; }
+void trf_clr(void) {
+    pthread_mutex_lock(&tgL);
+    free(tgS);
+    tgS = NULL; tgN = 0; tfTk = 0; tfCg = 0; tfAl = 0;
+    memset(tgO, 0, sizeof(tgO));
+    memset(tgH, 0, sizeof(tgH));
+    pthread_mutex_unlock(&tgL);
+}
+#define TK_N 256
+#define TK_S 16
+typedef struct { u64 t; u32 len; u8 dir, n; u8 b[40]; } tks;
+typedef struct {
+    int fd;
+    u32 port, chk;
+    char ip[48];
+    _Atomic u64 sp, sb, rp, rb;
+    u64 t0, t1;
+    _Atomic u32 ns;
+    tks s[TK_S];
+} tkf;
+static tkf tkT[TK_N];
+static volatile int tkM[1024];
+static _Atomic int tkU;
+static volatile int tkOn;
+static pthread_mutex_t tkL = PTHREAD_MUTEX_INITIALIZER;
+static ssize_t (*tkSn)(int, const void *, size_t, int);
+static ssize_t (*tkSt)(int, const void *, size_t, int, const struct sockaddr *, socklen_t);
+static ssize_t (*tkSm)(int, const struct msghdr *, int);
+static ssize_t (*tkRc)(int, void *, size_t, int);
+static ssize_t (*tkRf)(int, void *, size_t, int, struct sockaddr *, socklen_t *);
+static int tkfmt(const struct sockaddr *sa, char *ip, u32 *port) {
+    if (sa->sa_family == AF_INET) {
+        const struct sockaddr_in *p = (const struct sockaddr_in *)sa;
+        inet_ntop(AF_INET, &p->sin_addr, ip, 48);
+        *port = ntohs(p->sin_port);
+        return 1;
+    }
+    if (sa->sa_family == AF_INET6) {
+        const struct sockaddr_in6 *p = (const struct sockaddr_in6 *)sa;
+        inet_ntop(AF_INET6, &p->sin6_addr, ip, 48);
+        *port = ntohs(p->sin6_port);
+        return 1;
+    }
+    return 0;
+}
+static tkf *tkg(int fd, const struct sockaddr *dst) {
+    if (fd < 0 || fd >= 1024) return NULL;
+    int k = tkM[fd];
+    tkf *e = k ? &tkT[k - 1] : NULL;
+    if (e && !dst && (++e->chk & 255)) return e;
+    struct sockaddr_storage ss;
+    socklen_t sl = sizeof(ss);
+    const struct sockaddr *sa = dst;
+    if (!sa) {
+        if (getpeername(fd, (struct sockaddr *)&ss, &sl) != 0) return e;
+        sa = (const struct sockaddr *)&ss;
+    }
+    char ip[48] = {0};
+    u32 pt = 0;
+    if (!tkfmt(sa, ip, &pt)) return e;
+    if (e && e->port == pt && !strcmp(e->ip, ip)) return e;
+    pthread_mutex_lock(&tkL);
+    int u = atomic_load(&tkU);
+    if (u >= TK_N) { pthread_mutex_unlock(&tkL); return e; }
+    tkf *n = &tkT[u];
+    memset(n, 0, sizeof(*n));
+    n->fd = fd; n->port = pt; n->t0 = trn();
+    strncpy(n->ip, ip, 47);
+    atomic_store(&tkU, u + 1);
+    tkM[fd] = u + 1;
+    pthread_mutex_unlock(&tkL);
+    return n;
+}
+static void tkr(int fd, const void *p, long n, int dir, const struct sockaddr *dst) {
+    if (!tkOn || n <= 0 || !p) return;
+    tkf *e = tkg(fd, dst);
+    if (!e) return;
+    e->t1 = trn();
+    if (dir) { atomic_fetch_add(&e->rp, 1); atomic_fetch_add(&e->rb, (u64)n); }
+    else { atomic_fetch_add(&e->sp, 1); atomic_fetch_add(&e->sb, (u64)n); }
+    u32 q = atomic_fetch_add(&e->ns, 1);
+    u32 j = q < 8 ? q : 8 + (q - 8) % 8;
+    tks *s = &e->s[j];
+    s->t = e->t1; s->len = (u32)n; s->dir = (u8)dir;
+    u32 c = n < 40 ? (u32)n : 40;
+    memcpy(s->b, p, c);
+    s->n = (u8)c;
+}
+static ssize_t hSn(int fd, const void *p, size_t n, int f) {
+    ssize_t r = tkSn(fd, p, n, f);
+    if (r > 0) tkr(fd, p, r, 0, NULL);
+    return r;
+}
+static ssize_t hSt(int fd, const void *p, size_t n, int f, const struct sockaddr *a, socklen_t l) {
+    ssize_t r = tkSt(fd, p, n, f, a, l);
+    if (r > 0) tkr(fd, p, r, 0, a && l >= 2 ? a : NULL);
+    return r;
+}
+static ssize_t hSm(int fd, const struct msghdr *m, int f) {
+    ssize_t r = tkSm(fd, m, f);
+    if (r > 0 && m && m->msg_iov && m->msg_iovlen > 0) tkr(fd, m->msg_iov[0].iov_base, r, 0, m->msg_name && m->msg_namelen >= 2 ? (const struct sockaddr *)m->msg_name : NULL);
+    return r;
+}
+static ssize_t hRc(int fd, void *p, size_t n, int f) {
+    ssize_t r = tkRc(fd, p, n, f);
+    if (r > 0) tkr(fd, p, r, 1, NULL);
+    return r;
+}
+static ssize_t hRf(int fd, void *p, size_t n, int f, struct sockaddr *a, socklen_t *l) {
+    ssize_t r = tkRf(fd, p, n, f, a, l);
+    if (r > 0) tkr(fd, p, r, 1, NULL);
+    return r;
+}
+int trk_ini(void) {
+    static int dn;
+    if (dn) return dn;
+    mshk ms = (mshk)dlsym(RTLD_DEFAULT, "MSHookFunction");
+    if (!ms) return 0;
+    void *o;
+    int k = 0;
+    o = NULL; ms(dlsym(RTLD_DEFAULT, "send"), (void *)hSn, &o); if (o) { tkSn = o; k++; }
+    o = NULL; ms(dlsym(RTLD_DEFAULT, "sendto"), (void *)hSt, &o); if (o) { tkSt = o; k++; }
+    o = NULL; ms(dlsym(RTLD_DEFAULT, "sendmsg"), (void *)hSm, &o); if (o) { tkSm = o; k++; }
+    o = NULL; ms(dlsym(RTLD_DEFAULT, "recv"), (void *)hRc, &o); if (o) { tkRc = o; k++; }
+    o = NULL; ms(dlsym(RTLD_DEFAULT, "recvfrom"), (void *)hRf, &o); if (o) { tkRf = o; k++; }
+    dn = k;
+    tkOn = 1;
+    return k;
+}
+void trk_on(int on) { tkOn = on; }
+void trk_clr(void) {
+    pthread_mutex_lock(&tkL);
+    atomic_store(&tkU, 0);
+    memset((void *)tkM, 0, sizeof(tkM));
+    pthread_mutex_unlock(&tkL);
+}
+int trk_cnt(void) { return atomic_load(&tkU); }
+int trk_get(int i, int *fd, char *ip, uint32_t *port, uint64_t *v, uint32_t *ns) {
+    if (i < 0 || i >= atomic_load(&tkU)) return 0;
+    tkf *e = &tkT[i];
+    *fd = e->fd; *port = e->port;
+    memcpy(ip, e->ip, 48);
+    v[0] = atomic_load(&e->sp); v[1] = atomic_load(&e->sb); v[2] = atomic_load(&e->rp); v[3] = atomic_load(&e->rb);
+    v[4] = e->t0; v[5] = e->t1;
+    *ns = atomic_load(&e->ns);
+    return 1;
+}
+int trk_smp(int i, uint32_t j, uint64_t *t, uint32_t *len, uint32_t *dir, uint8_t *out, uint32_t *n) {
+    if (i < 0 || i >= atomic_load(&tkU) || j >= TK_S) return 0;
+    tks *s = &tkT[i].s[j];
+    if (!s->t) return 0;
+    *t = s->t; *len = s->len; *dir = s->dir; *n = s->n;
+    memcpy(out, s->b, 40);
+    return 1;
 }

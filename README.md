@@ -49,3 +49,7 @@ To put Hexiar inside an app yourself, run `./build.sh`. It writes `build/Hexiar.
 ## Trace (v1.0.4)
 
 Frida-like tracing on jailbroken devices: hook functions by RVA (args, return, stack), watch memory, find HP/cooldown/gold/position values, walk pointer chains, and sample call frequency by phase. Results are saved in the `trace` section of dumps and the Trace screen export.
+
+## Auto-trace (v1.0.5)
+
+Dynamic Dump now traces by itself. Press Record, play (menu, match, shop), press Stop, and one `hexiar_dump_<time>.zip` is saved with: `recording.json`, `network.json`, `network.har`, `static.json`, `trace.json`, `frequency.json`, `hp_analysis.json`, `gold_analysis.json`, `cooldown_analysis.json`, `position_analysis.json`, `pointer_tree.json`, `memory_watches.json`, `summary.txt` and `metadata.json`. Settings has an Auto-trace switch (on by default).

@@ -121,4 +121,25 @@ enum NtSk {
         }
         NtIn.sh.log("socket capture on gai=\(rGai != nil) connect=\(rCon != nil)")
     }
+    static func pkt() -> [[String: Any]] {
+        var o = [[String: Any]]()
+        for i in 0..<Int(trk_cnt()) {
+            var fd: Int32 = 0, pt: UInt32 = 0, ns: UInt32 = 0
+            var ip = [CChar](repeating: 0, count: 48)
+            var v = [UInt64](repeating: 0, count: 6)
+            guard trk_get(Int32(i), &fd, &ip, &pt, &v, &ns) != 0 else { continue }
+            var sm = [[String: Any]]()
+            for j in 0..<16 {
+                var t: UInt64 = 0
+                var ln: UInt32 = 0, dr: UInt32 = 0, n: UInt32 = 0
+                var b = [UInt8](repeating: 0, count: 40)
+                if trk_smp(Int32(i), UInt32(j), &t, &ln, &dr, &b, &n) != 0 {
+                    sm.append(["t": TrIn.sh.tm(t), "dir": dr == 0 ? "send" : "recv", "length": ln, "hex": b.prefix(Int(n)).map { String(format: "%02x", $0) }.joined()])
+                }
+            }
+            o.append(["fd": fd, "peer": "\(String(cString: ip)):\(pt)", "sentPackets": v[0], "sentBytes": v[1], "recvPackets": v[2], "recvBytes": v[3],
+                      "firstSeen": TrIn.sh.tm(v[4]), "lastSeen": TrIn.sh.tm(v[5]), "totalSamples": ns, "samples": sm])
+        }
+        return o
+    }
 }

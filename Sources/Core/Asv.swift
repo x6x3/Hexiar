@@ -148,7 +148,9 @@ final class Asv {
             "truncated": trn, "sequence": seq
         ]
         var top: [String: Any] = ["meta": meta, "app": s.app, "initialViewHierarchy": s.tree, "network": net(s.beg)]
+        if Aut.sh.isOn { top["auto"] = Aut.sh.brf() }
         var hd = ser(top)
+        if hd == nil { top["auto"] = nil; hd = ser(top) }
         if hd == nil { top = ["meta": meta]; hd = ser(top) }
         guard var h = hd, h.last == 0x7D else { return }
         h.removeLast()

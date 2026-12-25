@@ -65,6 +65,7 @@ final class TrIn {
         rdy = true
         return true
     }
+    func rbs() { lk.lock(); t0 = trn(); cur = 0; lk.unlock() }
     func tm(_ t: UInt64) -> Double { t >= t0 ? (Double(t - t0) / 1e6).rounded() / 1000 : 0 }
     func ad(_ a: UInt64) -> String {
         let v = UInt(a & 0x7fffffffff)
@@ -121,6 +122,19 @@ final class TrIn {
         lg("HOOK \(Ut.hex(r)) \(nm)")
         return nil
     }
+    func hka(_ a: UInt, _ nm: String) -> Bool {
+        guard ini(), a != 0 else { return false }
+        lk.lock()
+        if hks[a] != nil { lk.unlock(); return true }
+        lk.unlock()
+        let s = trh_add(UInt64(a), 0)
+        guard s >= 0 else { return false }
+        lk.lock(); hks[a] = (s, 0, nm, true); lk.unlock()
+        drv()
+        lg("HOOK abs \(Ut.hex(a)) \(nm)")
+        return true
+    }
+    func hnm(_ r: UInt) -> String { lk.lock(); defer { lk.unlock() }; return hks[r]?.nm ?? "" }
     func unh(_ r: UInt) {
         lk.lock()
         if var h = hks[r] { trh_on(h.slot, 0); h.on = false; hks[r] = h }
@@ -139,6 +153,30 @@ final class TrIn {
         t.setEventHandler { [weak self] in self?.drn() }
         t.resume()
         dt = t
+    }
+    private func pst(_ a: UInt) -> String? {
+        var b = [UInt8](repeating: 0, count: 48)
+        var n = 48
+        while n >= 12, !b.withUnsafeMutableBytes({ hrd(UnsafeRawPointer(bitPattern: a), $0.baseAddress!, n) }) { n /= 2 }
+        guard n >= 12 else { return nil }
+        var i = 0
+        while i < n, b[i] >= 0x20, b[i] < 0x7f { i += 1 }
+        guard i >= 3, i < n, b[i] == 0 else { return nil }
+        return String(decoding: b[0..<i], as: UTF8.self)
+    }
+    private func i2n(_ m: UInt64) -> String? {
+        guard isp(m) else { return nil }
+        var t: UInt64 = 0
+        guard hrd(UnsafeRawPointer(bitPattern: UInt(m)), &t, 8) else { return nil }
+        let h = UnsafeMutableRawPointer(bitPattern: -2)
+        guard let a = dlsym(h, "il2cpp_method_get_name"), let b = dlsym(h, "il2cpp_method_get_class"), let c = dlsym(h, "il2cpp_class_get_name") else { return nil }
+        typealias F = @convention(c) (UnsafeRawPointer?) -> UnsafePointer<CChar>?
+        typealias G = @convention(c) (UnsafeRawPointer?) -> UnsafeRawPointer?
+        let mp = UnsafeRawPointer(bitPattern: UInt(m))
+        guard let nm = unsafeBitCast(a, to: F.self)(mp) else { return nil }
+        var o = String(cString: nm)
+        if let k = unsafeBitCast(b, to: G.self)(mp), let cn = unsafeBitCast(c, to: F.self)(k) { o = String(cString: cn) + "." + o }
+        return o
     }
     private func drn() {
         var b = [trev](repeating: trev(), count: 2048)
@@ -160,6 +198,10 @@ final class TrIn {
                                     "args": x.map { Ut.hex(UInt($0)) }, "ret": Ut.hex(UInt(e.ret)), "caller": bt.first.map { ad($0) } ?? "",
                                     "stack": bt.map { ad($0) }]
             if f.contains(where: { $0 != 0 }) { d["fargs"] = f }
+            var ss = [String]()
+            for v in x.prefix(4) where isp(v) && !(UInt(v) >= bas && UInt(v) < iend) { if let t = pst(UInt(v)) { ss.append(t) } }
+            if !ss.isEmpty { d["strs"] = ss }
+            if hnm(r).hasPrefix("il2cpp_runtime_invoke"), let m = i2n(x[0]) { d["method"] = m }
             if e.rd != 0 { d["retf"] = e.rd }
             sp[s, default: []].append(d)
             let al = x.prefix(4).map { Ut.hex(UInt($0)) }.joined(separator: ",")
@@ -288,7 +330,7 @@ final class TrIn {
         }
         return o
     }
-    func isp(_ v: UInt64) -> Bool { v >= 0x100000000 && v < 0x1000000000 }
+    func isp(_ v: UInt64) -> Bool { v >= 0x100000000 && v < 0x800000000000 }
     func pwr(_ b: UInt, _ n: Int = 0x400) -> [TrR]? {
         var buf = [UInt8](repeating: 0, count: n)
         var got = 0

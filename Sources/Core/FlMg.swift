@@ -32,6 +32,10 @@ final class FlMg {
     }
     func dlt(_ url: URL) { try? FileManager.default.removeItem(at: url) }
     func prev(_ url: URL, mx: Int = 200_000) -> String {
+        if url.pathExtension == "zip" {
+            let l = Zp.ls(url)
+            return "Zip archive with \(l.count) files. Share it to open the files.\n\n" + l.map { "\($0.0)  \(ByteCountFormatter.string(fromByteCount: Int64($0.1), countStyle: .file))" }.joined(separator: "\n")
+        }
         guard let h = try? FileHandle(forReadingFrom: url) else { return "Unable to open file." }
         defer { try? h.close() }
         let data = h.readData(ofLength: mx * 2)

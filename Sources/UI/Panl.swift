@@ -12,6 +12,7 @@ final class Panl: UIViewController {
     private var rcvC: GCrd!
     private var uTmr: Timer?
     private var busy = false
+    private var sav: String?
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .clear
@@ -42,6 +43,7 @@ final class Panl: UIViewController {
         stl.font = .monospacedSystemFont(ofSize: 11, weight: .medium)
         stl.textColor = Thm.sec
         stl.textAlignment = .center
+        stl.numberOfLines = 2
         rcvC = GCrd(icon: "arrow.counterclockwise.circle", ttl: "Recovered recordings", sub: "")
         rcvC.isHidden = true
         rcvC.otp = { [weak self] in
@@ -125,7 +127,7 @@ final class Panl: UIViewController {
         if rec {
             uTmr = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in self?.ust() }
         } else {
-            dynC.sLbl.text = busy ? "Collecting data" : "Record live every \(Cfg.sh.ivl)s"
+            dynC.sLbl.text = busy ? "Exporting..." : (sav.map { "Saved " + $0 } ?? "Record live every \(Cfg.sh.ivl)s")
         }
         ust()
     }
@@ -134,11 +136,16 @@ final class Panl: UIViewController {
         if DyRc.sh.isr {
             let r = DyRc.sh
             let e = Int(r.elp)
-            stl.text = String(format: "REC %02d:%02d  %d events  %d req", e / 60, e % 60, r.evc, net)
-            stl.textColor = Thm.red
-            if !Cfg.sh.asv { dynC.sLbl.text = "Recording, tap stop to export" }
+            var t = String(format: "REC %02d:%02d  %d events  %d req", e / 60, e % 60, r.evc, net)
+            if Aut.sh.isOn {
+                let k = Aut.sh.cnt()
+                t += "\nHP \(k.hp)  Gold \(k.go)  Cooldown \(k.cd)  Entities \(k.en)"
+                dynC.sLbl.text = "Recording · Tracing · \(k.hp + k.go + k.cd) candidates found"
+            } else if !Cfg.sh.asv { dynC.sLbl.text = "Recording, tap stop to export" }
             else if let a = Asv.sh.ago { dynC.sLbl.text = "Last auto-save: \(Int(a)) seconds ago" }
             else { dynC.sLbl.text = "Recording, auto-save pending" }
+            stl.text = t
+            stl.textColor = Thm.red
         } else {
             stl.text = "\(net) requests captured"
             stl.textColor = Thm.sec
@@ -163,12 +170,14 @@ final class Panl: UIViewController {
             DyRc.sh.eRec { [weak self] url, prev in
                 guard let self = self else { return }
                 self.busy = false
+                self.sav = url?.lastPathComponent
                 self.rfs()
                 Hpt.suc()
                 let vc = DpVC(ttl: "Recording", aShr: true) { (prev ?? "", url) }
                 self.navigationController?.pushViewController(vc, animated: true)
             }
         } else {
+            sav = nil
             DyRc.sh.sRec()
             Hpt.tap(.heavy)
         }

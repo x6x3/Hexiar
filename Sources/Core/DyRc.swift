@@ -54,6 +54,7 @@ final class DyRc {
         "method": "method", "api": "api", "network": "network", "websocket": "network",
         "notification": "notification", "classesLoaded": "class", "imageLoaded": "class",
         "classScan": "scan", "hermes": "scan", "memory": "resource", "threads": "resource", "lifecycle": "lifecycle",
+        "phase": "trace", "autoEvent": "trace",
         "start": "meta", "stop": "meta"
     ]
     var isr: Bool { lv.pointee }
@@ -105,6 +106,7 @@ final class DyRc {
         lv.pointee = true
         lock.unlock()
         Hk.act = true
+        Aut.sh.beg()
         let cc = Int(objc_getClassList(nil, 0))
         bg.async { [weak self] in
             guard let self = self else { return }
@@ -141,6 +143,8 @@ final class DyRc {
         guard isr else { cpl(nil, nil); return }
         tmr?.cancel(); tmr = nil
         Asv.sh.end()
+        let au = Aut.sh.isOn
+        Aut.sh.stp()
         lock.lock()
         let tk = tks
         lock.unlock()
@@ -210,8 +214,13 @@ final class DyRc {
                     "threads": hthr()
                 ] as [String: Any]
             ]
-            for (k, v) in Eng.sh.live() where k != "engines" { dump[k] = v }
+            for (k, v) in Eng.sh.live() where k != "engines" && !(au && k == "trace") { dump[k] = v }
             dump["summary"] = ["events": evs.count, "network": net.count, "categories": cats.mapValues { $0["count"] ?? 0 }]
+            if au, let r = self.zex(dump, nl, net, beg, end, apd) {
+                Asv.sh.clr()
+                DispatchQueue.main.async { cpl(r.0, r.1) }
+                return
+            }
             let fmt = Cfg.sh.fmt
             let text = Rndr.rnd(dump, fmt: fmt)
             let url = FlMg.sh.save(pfx: "recording", cont: text, ext: fmt.ext)
@@ -219,6 +228,34 @@ final class DyRc {
             if url != nil { Asv.sh.clr() }
             DispatchQueue.main.async { cpl(url, String(text.prefix(200_000))) }
         }
+    }
+    func zex(_ dump: [String: Any], _ nl: [NEnt], _ net: [[String: Any]], _ beg: Date, _ end: Date, _ apd: [String: Any]) -> (URL, String)? {
+        let au = Aut.sh
+        let dir = Asv.sh.dir.appendingPathComponent("zip_\(Ut.stp())", isDirectory: true)
+        try? FileManager.default.removeItem(at: dir)
+        guard (try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)) != nil else { return nil }
+        var fl = [(String, URL)]()
+        var rc = dump
+        for k in ["network", "byDomain", "networkDiag", "networkExtra", "trace"] { rc.removeValue(forKey: k) }
+        rc["autoTrace"] = au.brf()
+        au.put("recording.json", rc, dir, &fl)
+        var nj = NLog.sh.exp(nl)
+        nj["socketTraffic"] = NtSk.pkt()
+        au.put("network.json", nj, dir, &fl)
+        au.put("network.har", NLog.sh.har(nl), dir, &fl)
+        var md = (dump["meta"] as? [String: Any]) ?? [:]
+        md["engines"] = Eng.sh.eng()
+        md["networkRequests"] = net.count
+        md["toolVersion"] = Cfg.ver
+        let r = au.fin(dir, md, apd, end)
+        fl += r.files
+        let ord = ["recording.json", "network.json", "network.har", "static.json", "trace.json", "frequency.json", "hp_analysis.json", "gold_analysis.json",
+                   "cooldown_analysis.json", "position_analysis.json", "pointer_tree.json", "memory_watches.json", "summary.txt", "metadata.json"]
+        fl.sort { (ord.firstIndex(of: $0.0) ?? 99) < (ord.firstIndex(of: $1.0) ?? 99) }
+        let zu = FlMg.sh.dir.appendingPathComponent("hexiar_dump_\(Ut.stp(end)).zip")
+        let ok = Zp.mk(fl, to: zu)
+        try? FileManager.default.removeItem(at: dir)
+        return ok ? (zu, r.text) : nil
     }
     private func scan(_ bud: Double) {
         lock.lock()
@@ -271,10 +308,12 @@ final class DyRc {
                 "changed": Array(chg.prefix(100)), "changedCount": chg.count,
                 "totalViews": snp.count, "snapshotMs": (ms * 100).rounded() / 100, "stride": vst
             ])
+            Aut.sh.scr(top?.0 ?? lTop, add, rmv)
         }
         lsn = snp
         if let (n, t, a) = top, n != lTop {
             lTop = n
+            Aut.sh.scr(n, [], [])
             rec("topViewController", ["class": n, "title": t, "address": a])
         }
     }
@@ -568,6 +607,7 @@ enum Trc {
             for t in e.allTouches ?? [] {
                 if let w = t.window, w is OvWn { continue }
                 let p = t.location(in: nil)
+                Aut.sh.tch(t.phase, Double(p.x), Double(p.y), UInt(bitPattern: Unmanaged.passUnretained(t).toOpaque()))
                 var d: [String: Any] = [
                     "phase": ["began", "moved", "stationary", "ended", "cancelled", "regionEntered", "regionMoved", "regionExited"][min(t.phase.rawValue, 7)],
                     "x": Double(p.x).rounded(), "y": Double(p.y).rounded(),

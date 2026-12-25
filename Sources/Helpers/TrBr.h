@@ -51,4 +51,36 @@ int trm_rd(uint64_t addr, int ty, uint64_t *raw);
 double trm_dec(int ty, uint64_t raw);
 void trm_clr(void);
 int trm_busy(void);
+typedef struct {
+    uint64_t a, vt;
+    uint32_t sz, fl;
+} trwn;
+typedef struct {
+    uint32_t raw, nch, up, dn, drp, sinc, ssum, sper, sgap, big, cdn, cdp, cdk, jup, cun, rlen, rdir, lt, lti, rt0, gk, chi, chm, cha;
+    float mn, mx, sad, crate, jmv, run0, runl;
+} trfd;
+typedef struct {
+    uint64_t addr;
+    uint32_t obj, off;
+    trfd d;
+} trfs;
+uint64_t trs_fnof(uint64_t pc);
+int trh_safe(uint64_t tgt);
+void trs_rate(uint32_t hz);
+uint32_t trw_reg(const uint64_t *roots, uint32_t nr, uint32_t dp, uint64_t ilo, uint64_t ihi, trwn *out, uint32_t max);
+uint32_t trw_heap(uint64_t ilo, uint64_t ihi, uint32_t mn, uint32_t mx, trwn *out, uint32_t max);
+uint32_t trf_add(const uint64_t *a, uint32_t n);
+uint32_t trf_tick(void);
+uint32_t trf_sum(trfs *out, uint32_t max, uint32_t minch);
+int trf_slot(uint32_t obj, uint32_t off, trfd *out);
+int trf_obj(uint32_t i, uint64_t *a, uint32_t *sz);
+uint32_t trf_nobj(void);
+void trf_stat(uint32_t *alive, uint64_t *ticks, uint64_t *chg);
+void trf_clr(void);
+int trk_ini(void);
+void trk_on(int on);
+void trk_clr(void);
+int trk_cnt(void);
+int trk_get(int i, int *fd, char *ip, uint32_t *port, uint64_t *v, uint32_t *ns);
+int trk_smp(int i, uint32_t j, uint64_t *t, uint32_t *len, uint32_t *dir, uint8_t *out, uint32_t *n);
 #endif
