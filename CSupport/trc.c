@@ -14,6 +14,8 @@
 #include <sys/socket.h>
 #include <netinet/in.h>
 #include <arpa/inet.h>
+#include <signal.h>
+#include <setjmp.h>
 #include "../Sources/Helpers/TrBr.h"
 #define TRM 0x0000007fffffffffull
 #define TR_RN 16384
@@ -580,6 +582,30 @@ void trs_rate(u32 hz) {
     tsUs = 1000000 / hz;
 }
 typedef uint8_t u8;
+static _Thread_local sigjmp_buf twJ;
+static _Thread_local volatile sig_atomic_t twP;
+static struct sigaction twO[2];
+static void twSg(int s) {
+    if (twP) siglongjmp(twJ, 1);
+    struct sigaction *o = s == SIGSEGV ? &twO[0] : &twO[1];
+    sigaction(s, o, NULL);
+    raise(s);
+}
+static void twGd(int on) {
+    if (on) {
+        struct sigaction sa;
+        memset(&sa, 0, sizeof(sa));
+        sa.sa_handler = twSg;
+        sigemptyset(&sa.sa_mask);
+        sigaction(SIGSEGV, &sa, &twO[0]);
+        sigaction(SIGBUS, &sa, &twO[1]);
+        twP = 1;
+    } else {
+        twP = 0;
+        sigaction(SIGSEGV, &twO[0], NULL);
+        sigaction(SIGBUS, &twO[1], NULL);
+    }
+}
 #define TW_MX 12000
 static int twh(u64 w) { return w >= 0x100000000ull && w < 0x800000000000ull && !(w & 7); }
 static int twi(u64 *h, u64 k) {
@@ -592,6 +618,7 @@ static int twi(u64 *h, u64 k) {
     return 0;
 }
 u32 trw_reg(const u64 *roots, u32 nr, u32 dp, u64 ilo, u64 ihi, trwn *out, u32 max) {
+    twGd(1);
     u64 *sn = (u64 *)calloc(65536, 8);
     u64 *qa = (u64 *)malloc(TW_MX * 8);
     u8 *qd = (u8 *)malloc(TW_MX);
@@ -609,6 +636,7 @@ u32 trw_reg(const u64 *roots, u32 nr, u32 dp, u64 ilo, u64 ihi, trwn *out, u32 m
         u64 a = qa[qh];
         u32 d = qd[qh], fl = qf[qh];
         qh++;
+        if (sigsetjmp(twJ, 1) != 0) continue;
         u32 n = 0x400;
         if (!trr((void *)a, bf, n)) { n = 0x80; if (!trr((void *)a, bf, n)) continue; }
         u64 *w = (u64 *)bf;
@@ -672,6 +700,7 @@ u32 trw_reg(const u64 *roots, u32 nr, u32 dp, u64 ilo, u64 ihi, trwn *out, u32 m
         }
     }
 done:
+    twGd(0);
     free(sn); free(qa); free(qd); free(qf); free(bf);
     return no;
 }
@@ -695,11 +724,14 @@ u32 trw_heap(u64 ilo, u64 ihi, u32 mn, u32 mx, trwn *out, u32 max) {
     unsigned zn = 0;
     if (malloc_get_all_zones(0, NULL, &z, &zn) != KERN_SUCCESS || !z) return 0;
     twc c = {ilo, ihi, mn, mx, 0, max, out, trn() + 3000000000ull};
+    twGd(1);
     for (unsigned i = 0; i < zn && c.n < max; i++) {
         malloc_zone_t *zo = (malloc_zone_t *)z[i];
         if (!zo || !zo->introspect || !zo->introspect->enumerator) continue;
+        if (sigsetjmp(twJ, 1) != 0) continue;
         zo->introspect->enumerator(mach_task_self(), &c, MALLOC_PTR_IN_USE_RANGE_TYPE, (vm_address_t)zo, twr, twb);
     }
+    twGd(0);
     return c.n;
 }
 typedef struct { const u64 *tg; u32 nt, n, max; u64 lo, hi; trwn *o; u8 *bf; u64 dl; } trc2;
@@ -735,11 +767,14 @@ u32 trw_refs(const u64 *tg, u32 nt, trwn *out, u32 max) {
     trc2 c = {tg, nt, 0, max, ~0ull, 0, out, (u8 *)malloc(0x4000), trn() + 4000000000ull};
     if (!c.bf) return 0;
     for (u32 j = 0; j < nt; j++) { if (tg[j] < c.lo) c.lo = tg[j]; if (tg[j] > c.hi) c.hi = tg[j]; }
+    twGd(1);
     for (unsigned i = 0; i < zn && c.n < max; i++) {
         malloc_zone_t *zo = (malloc_zone_t *)z[i];
         if (!zo || !zo->introspect || !zo->introspect->enumerator) continue;
+        if (sigsetjmp(twJ, 1) != 0) continue;
         zo->introspect->enumerator(mach_task_self(), &c, MALLOC_PTR_IN_USE_RANGE_TYPE, (vm_address_t)zo, twr, trb);
     }
+    twGd(0);
     free(c.bf);
     return c.n;
 }

@@ -237,7 +237,7 @@ final class NtVC: Sub, UITableViewDataSource, UITableViewDelegate, UISearchBarDe
         pb.setImage(sym(on ? "stop.fill" : "play.fill", 14, .bold), for: .normal)
         pb.tintColor = on ? NH.red : .white
         pb.accessibilityLabel = on ? "Stop recording" : "Start recording"
-        eml.text = on ? "No requests yet.\nUse the app and they will appear here." : "Recording is stopped.\nTap play to capture requests."
+        eml.text = on ? "No requests yet" : "Paused"
     }
     @objc private func pick(_ b: UIButton) {
         Hpt.tap()
@@ -354,7 +354,7 @@ final class NtDV: Sub {
     private let tv = UITextView()
     private let id: Int
     private var ent: NEnt?
-    private var plain = ""
+    private var pln = ""
     init(_ id: Int) {
         self.id = id
         super.init(nibName: nil, bundle: nil)
@@ -386,7 +386,7 @@ final class NtDV: Sub {
             UIAction(title: "Copy cURL", image: sym("terminal")) { [weak self] _ in if let e = self?.ent { UIPasteboard.general.string = NtDV.curl(e) } },
             UIAction(title: "Copy URL", image: sym("link")) { [weak self] _ in UIPasteboard.general.string = self?.ent?.url },
             UIAction(title: "Copy response", image: sym("text.alignleft")) { [weak self] _ in UIPasteboard.general.string = self?.ent?.rsB },
-            UIAction(title: "Copy everything", image: sym("doc.on.doc")) { [weak self] _ in UIPasteboard.general.string = self?.plain }
+            UIAction(title: "Copy everything", image: sym("doc.on.doc")) { [weak self] _ in UIPasteboard.general.string = self?.pln }
         ])
         let sh = NH.btn("square.and.arrow.up", 14)
         sh.addTarget(self, action: #selector(shr), for: .touchUpInside)
@@ -427,7 +427,7 @@ final class NtDV: Sub {
     }
     @objc private func shr() {
         Hpt.tap()
-        if let u = FlMg.sh.save(pfx: "request", cont: plain, ext: "txt") { FlMg.sh.shre(u) }
+        if let u = FlMg.sh.save(pfx: "request", cont: pln, ext: "txt") { FlMg.sh.shre(u) }
     }
     private func bld() {
         guard let e = ent else { tv.text = "Request no longer available."; return }
@@ -476,13 +476,13 @@ final class NtDV: Sub {
             sec("Request Body", rq)
             sec("Response Headers", hd(e.rsH))
             var rs = e.rsB.flatMap { NtU.pty($0, e.mime) ?? $0 }
-            if rs == nil { rs = e.fin ? (e.rsSz > 0 ? "not captured (\(NH.sz(e.rsSz)))" : "empty") : "waiting for response" }
+            if rs == nil { rs = e.fin ? (e.rsSz > 0 ? "not captured (\(NH.sz(e.rsSz)))" : "empty") : "pending" }
             sec("Response Body", rs)
             if !e.tls.isEmpty { sec("TLS", e.tls.keys.sorted().map { "\($0): \(e.tls[$0] ?? "")" }.joined(separator: "\n")) }
             if !e.ws.isEmpty { sec("WebSocket Messages", e.ws.suffix(200).map { "\($0["dir"] ?? "") \($0["type"] ?? "") \($0["data"] ?? "")" }.joined(separator: "\n")) }
             DispatchQueue.main.async {
                 guard let self = self else { return }
-                self.plain = pl
+                self.pln = pl
                 self.tv.attributedText = at
             }
         }

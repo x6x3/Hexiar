@@ -237,10 +237,25 @@ final class OvMg {
     private weak var pKey: UIWindow?
     private var trs = 0
     var root: OvRt? { window?.rootViewController as? OvRt }
+    private var hid = false
     private init() {
         let nc = NotificationCenter.default
         for n in [UIScene.didActivateNotification, UIScene.willEnterForegroundNotification, UIScene.didDisconnectNotification] {
             nc.addObserver(self, selector: #selector(syn), name: n, object: nil)
+        }
+        nc.addObserver(self, selector: #selector(cpt), name: UIScreen.capturedDidChangeNotification, object: nil)
+        nc.addObserver(self, selector: #selector(sst), name: UIApplication.userDidTakeScreenshotNotification, object: nil)
+    }
+    @objc private func cpt() {
+        guard Cfg.sh.hrc, let w = window else { return }
+        if UIScreen.main.isCaptured { hid = true; w.isHidden = true }
+        else { hid = false; w.isHidden = false }
+    }
+    @objc private func sst() {
+        guard Cfg.sh.hrc, let w = window else { return }
+        w.isHidden = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+            if !self.hid { w.isHidden = false }
         }
     }
     private func scn() -> UIWindowScene? {
@@ -297,10 +312,10 @@ final class OvMg {
 }
 enum Kbd {
     static let cmds: [(String, String, Selector)] = [
-        ("d", "Static dump", #selector(UIApplication.hxD)), ("r", "Record toggle", #selector(UIApplication.hxR)),
+        ("d", "Dump", #selector(UIApplication.hxD)), ("r", "Record", #selector(UIApplication.hxR)),
         ("n", "Network", #selector(UIApplication.hxN)), ("f", "FLEX", #selector(UIApplication.hxF)),
-        ("b", "Browse files", #selector(UIApplication.hxB)), (",", "Settings", #selector(UIApplication.hxS)),
-        ("o", "Toggle Hexiar panel", #selector(UIApplication.hxO)), ("w", "Close Hexiar panel", #selector(UIApplication.hxW))
+        ("b", "Browse", #selector(UIApplication.hxB)), (",", "Settings", #selector(UIApplication.hxS)),
+        ("o", "Toggle", #selector(UIApplication.hxO)), ("w", "Close", #selector(UIApplication.hxW))
     ]
     static func ins() {
         guard Eng.sh.once("kbd") else { return }
@@ -381,7 +396,11 @@ final class Lgo: UIView {
     }
     func tint(_ c: UIColor) { iv.tintColor = c }
 }
-final class Nv: UINavigationController {
+final class Nv: UINavigationController, UINavigationControllerDelegate {
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        delegate = self
+    }
     override func pushViewController(_ v: UIViewController, animated: Bool) {
         if transitionCoordinator != nil || viewControllers.contains(v) { return }
         super.pushViewController(v, animated: animated)
@@ -389,6 +408,15 @@ final class Nv: UINavigationController {
     override func popViewController(animated: Bool) -> UIViewController? {
         if transitionCoordinator != nil { return nil }
         return super.popViewController(animated: animated)
+    }
+    func navigationController(_ nav: UINavigationController, willShow vc: UIViewController, animated: Bool) {
+        guard animated, let tc = nav.transitionCoordinator else { return }
+        tc.animate(alongsideTransition: nil) { ctx in
+            if ctx.isCancelled { return }
+            for v in nav.view.subviews where v !== nav.navigationBar {
+                v.layer.removeAllAnimations()
+            }
+        }
     }
 }
 final class OvRt: UIViewController {
@@ -399,6 +427,7 @@ final class OvRt: UIViewController {
     private let pan0 = Panl()
     private lazy var nav = Nv(rootViewController: pan0)
     private let grb = UIView()
+    private let rsz = UIView()
     private let flx = FxOv()
     private(set) var iop = false
     private var col = false
@@ -406,6 +435,9 @@ final class OvRt: UIViewController {
     private var rgt = Cfg.sh.bRt
     private var fy = CGFloat(Cfg.sh.bY)
     private var drag = false
+    private var cW: CGFloat = CGFloat(Cfg.sh.pnW)
+    private var cH: CGFloat = CGFloat(Cfg.sh.pnH)
+    private var rDrg = false
     private var pad: Bool { traitCollection.userInterfaceIdiom == .pad }
     override var supportedInterfaceOrientations: UIInterfaceOrientationMask {
         VwDm.tvc()?.supportedInterfaceOrientations ?? (pad ? .all : .allButUpsideDown)
@@ -469,6 +501,32 @@ final class OvRt: UIViewController {
         grb.addGestureRecognizer(UIPanGestureRecognizer(target: self, action: #selector(swp(_:))))
         grb.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(gtap)))
         nav.navigationBar.addGestureRecognizer(UIPanGestureRecognizer(target: self, action: #selector(swp(_:))))
+        rsz.translatesAutoresizingMaskIntoConstraints = false
+        pnl.cv.addSubview(rsz)
+        let ln1 = UIView(); ln1.backgroundColor = UIColor(white: 1, alpha: 0.3)
+        let ln2 = UIView(); ln2.backgroundColor = UIColor(white: 1, alpha: 0.3)
+        ln1.translatesAutoresizingMaskIntoConstraints = false
+        ln2.translatesAutoresizingMaskIntoConstraints = false
+        ln1.isUserInteractionEnabled = false
+        ln2.isUserInteractionEnabled = false
+        rsz.addSubview(ln1); rsz.addSubview(ln2)
+        NSLayoutConstraint.activate([
+            rsz.trailingAnchor.constraint(equalTo: pnl.cv.trailingAnchor),
+            rsz.bottomAnchor.constraint(equalTo: pnl.cv.bottomAnchor),
+            rsz.widthAnchor.constraint(equalToConstant: 24),
+            rsz.heightAnchor.constraint(equalToConstant: 24),
+            ln1.trailingAnchor.constraint(equalTo: rsz.trailingAnchor, constant: -6),
+            ln1.bottomAnchor.constraint(equalTo: rsz.bottomAnchor, constant: -6),
+            ln1.widthAnchor.constraint(equalToConstant: 12),
+            ln1.heightAnchor.constraint(equalToConstant: 1),
+            ln2.trailingAnchor.constraint(equalTo: rsz.trailingAnchor, constant: -6),
+            ln2.bottomAnchor.constraint(equalTo: rsz.bottomAnchor, constant: -6),
+            ln2.widthAnchor.constraint(equalToConstant: 1),
+            ln2.heightAnchor.constraint(equalToConstant: 12)
+        ])
+        ln1.transform = CGAffineTransform(rotationAngle: -.pi / 4)
+        ln2.transform = CGAffineTransform(rotationAngle: -.pi / 4)
+        rsz.addGestureRecognizer(UIPanGestureRecognizer(target: self, action: #selector(rszP(_:))))
         pnl.alpha = 0; pnl.isHidden = true
         view.addSubview(pnl)
         UIDevice.current.beginGeneratingDeviceOrientationNotifications()
@@ -537,18 +595,19 @@ final class OvRt: UIViewController {
         let dock = land && aw - bs - 3 * m >= 300
         var w: CGFloat, h: CGFloat, x: CGFloat, y: CGFloat
         if dock {
-            w = min(pad ? 480 : 440, aw - bs - 3 * m)
-            h = col ? 60 : min(pad ? 600 : 460, ah)
+            w = cW > 0 ? min(cW, aw - bs - 3 * m) : min(pad ? 480 : 440, aw - bs - 3 * m)
+            h = col ? 60 : (cH > 0 ? min(cH, ah) : min(pad ? 600 : 460, ah))
             x = c.x > b.midX ? bf.minX - m - w : bf.maxX + m
             y = c.y - h / 2
         } else {
-            w = min(aw, pad ? 420 : 340)
+            w = cW > 0 ? min(cW, aw) : min(aw, pad ? 420 : 340)
             let up = c.y > b.midY
             let avl = max(up ? bf.minY - m - top : bot - bf.maxY - m, min(160, ah))
-            h = col ? 60 : min(pad ? 640 : 480, avl, ah)
+            h = col ? 60 : (cH > 0 ? min(cH, avl, ah) : min(pad ? 640 : 480, avl, ah))
             x = c.x < b.midX ? bf.minX : bf.maxX - w
             y = up ? bf.minY - m - h : bf.maxY + m
         }
+        w = max(280, w); h = max(300, h)
         x = min(max(x, l), max(l, r - w))
         y = min(max(y, top), max(top, bot - h))
         let f = CGRect(x: x, y: y, width: w, height: h)
@@ -588,11 +647,11 @@ final class OvRt: UIViewController {
             fy = min(max((p.y - r.minY - bs / 2) / max(r.height - bs, 1), 0), 1)
             Cfg.sh.bRt = rgt
             Cfg.sh.bY = Double(fy)
-            let target = ctr()
-            let dist = hypot(target.x - btn.center.x, target.y - btn.center.y)
-            let spd = min(hypot(v.x, v.y) / max(dist, 1), 8)
+            let tgt = ctr()
+            let dst = hypot(tgt.x - btn.center.x, tgt.y - btn.center.y)
+            let spd = min(hypot(v.x, v.y) / max(dst, 1), 8)
             UIView.animate(withDuration: 0.55, delay: 0, usingSpringWithDamping: 0.78, initialSpringVelocity: spd, options: [.allowUserInteraction]) {
-                self.btn.center = target
+                self.btn.center = tgt
                 if self.iop && self.pnl.transform == .identity { self.lpn() }
             }
             Hpt.tap(.soft)
@@ -606,6 +665,28 @@ final class OvRt: UIViewController {
             if col { cls() } else { scl(true) }
         } else if t < -40 || v < -500 {
             scl(false)
+        }
+    }
+    @objc private func rszP(_ g: UIPanGestureRecognizer) {
+        let t = g.translation(in: view)
+        switch g.state {
+        case .began: rDrg = true
+        case .changed:
+            let f = pnl.frame
+            var nw = max(280, f.width + t.x)
+            var nh = max(300, f.height + t.y)
+            let sf = sfr()
+            nw = min(nw, sf.width)
+            nh = min(nh, sf.height)
+            cW = nw; cH = nh
+            lpn()
+            g.setTranslation(.zero, in: view)
+        case .ended, .cancelled:
+            rDrg = false
+            Cfg.sh.pnW = Double(cW)
+            Cfg.sh.pnH = Double(cH)
+            Hpt.tap(.soft)
+        default: break
         }
     }
     @objc private func gtap() { if col { scl(false) } }

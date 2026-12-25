@@ -314,7 +314,7 @@ final class PrVC: BAsk, UIScrollViewDelegate {
             load(false)
         } else {
             Hpt.tap(.heavy)
-            msg("Save failed", "Content is invalid or file is not writable.")
+            msg("Save failed", "Invalid or read-only")
         }
     }
 }

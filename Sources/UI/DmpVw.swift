@@ -66,7 +66,7 @@ final class DpVC: Sub {
         full = text
         fUrl = url
         let lim = 200_000
-        tv.text = text.count > lim ? String(text.prefix(lim)) + "\n\n... display truncated, export the file for the full dump." : text
+        tv.text = text.count > lim ? String(text.prefix(lim)) + "\n\n... truncated, export for full dump" : text
         spn.stopAnimating()
         UIView.animate(withDuration: 0.35) { self.tv.alpha = 1; self.ldl.alpha = 0 }
         if let u = url {

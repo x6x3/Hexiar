@@ -5,7 +5,7 @@ enum Fmt: String {
 }
 final class Cfg {
     static let sh = Cfg()
-    static let ver = "1.2.0"
+    static let ver = "1.3"
     private let d = UserDefaults.standard
     private func k(_ s: String) -> String { "Hexiar." + s }
     var aRec: Bool {
@@ -88,7 +88,19 @@ final class Cfg {
         set { d.set(newValue, forKey: k("autoHook")) }
     }
     func rst() {
-        for x in ["autoStart", "interval", "filter", "network", "proxy", "system", "format", "hook", "deep", "hookCap", "full", "jsHook", "socket", "autoSave", "autoSaveSec", "lite", "autoTrace", "autoStatic", "autoHook"] { d.removeObject(forKey: k(x)) }
+        for x in ["autoStart", "interval", "filter", "network", "proxy", "system", "format", "hook", "deep", "hookCap", "full", "jsHook", "socket", "autoSave", "autoSaveSec", "lite", "autoTrace", "autoStatic", "autoHook", "hideRec", "pnlW", "pnlH"] { d.removeObject(forKey: k(x)) }
+    }
+    var hrc: Bool {
+        get { d.bool(forKey: k("hideRec")) }
+        set { d.set(newValue, forKey: k("hideRec")) }
+    }
+    var pnW: Double {
+        get { let v = d.double(forKey: k("pnlW")); return v > 0 ? v : 0 }
+        set { d.set(newValue, forKey: k("pnlW")) }
+    }
+    var pnH: Double {
+        get { let v = d.double(forKey: k("pnlH")); return v > 0 ? v : 0 }
+        set { d.set(newValue, forKey: k("pnlH")) }
     }
     var bRt: Bool {
         get { (d.object(forKey: k("btnRight")) as? Bool) ?? true }

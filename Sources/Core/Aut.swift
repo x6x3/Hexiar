@@ -26,7 +26,7 @@ final class AW {
     var act = true
     var ne = 0
     var fe: UInt64 = 0
-    var noisy = false
+    var nsy = false
     init(_ a: UInt, _ ty: Int32, _ cat: String) { self.a = a; self.ty = ty; self.cat = cat }
 }
 final class Cr {
@@ -334,10 +334,10 @@ final class Aut {
         }
         switch w.cat {
         case "hp":
-            if nv < ov - 0.5 && w.rk < 8 && !w.noisy && n - ldm > 150_000_000 {
+            if nv < ov - 0.5 && w.rk < 8 && !w.nsy && n - ldm > 150_000_000 {
                 w.ne += 1
                 if w.fe == 0 { w.fe = n }
-                if w.ne >= 8 && Double(n - w.fe) / 1e9 / Double(w.ne) < 1.5 { w.noisy = true; return }
+                if w.ne >= 8 && Double(n - w.fe) / 1e9 / Double(w.ne) < 1.5 { w.nsy = true; return }
                 ldm = n
                 lk.lock(); dmu = n + 800_000_000; lk.unlock()
                 if !lit { trs_rate(200); bst = n + 1_200_000_000 }
@@ -418,7 +418,7 @@ final class Aut {
         var cd = [(Double, [String: Any], UInt)]()
         var cand = [Int]()
         var t = trfd()
-        lk.lock(); let nz = Set(awt.values.filter { $0.noisy }.map { $0.a }); let tk = max(Int(tkn), 1); lk.unlock()
+        lk.lock(); let nz = Set(awt.values.filter { $0.nsy }.map { $0.a }); let tk = max(Int(tkn), 1); lk.unlock()
         for i in 0..<n {
             let s = buf[i]
             let d = s.d
@@ -688,9 +688,9 @@ final class Aut {
             if o.vt != 0 { vts[Ut.hex(UInt(o.vt) - ti.bas), default: 0] += 1 }
             all.append(o.a)
         }
-        var added = UInt32(0)
-        added += trf_add(t1, UInt32(min(t1.count, 420)))
-        added += trf_add(t2, UInt32(min(t2.count, 100)))
+        var adn = UInt32(0)
+        adn += trf_add(t1, UInt32(min(t1.count, 420)))
+        adn += trf_add(t2, UInt32(min(t2.count, 100)))
         var hv = 0
         if (wk % 3 == 0 || t1.count < 24) && ti.iend > 0 {
             let hm = 40000
@@ -706,7 +706,7 @@ final class Aut {
                 vts[Ut.hex(UInt(vt) - ti.bas) + " heap", default: 0] += ix.count
             }
             hv = hs.count
-            added += trf_add(hs, UInt32(hs.count))
+            adn += trf_add(hs, UInt32(hs.count))
             all += hs
         }
         lk.lock()
@@ -714,7 +714,7 @@ final class Aut {
         for (k, v) in vts { vtc[k] = max(vtc[k] ?? 0, v) }
         lk.unlock()
         var w: [String: Any] = ["t": tm(trn()), "walk": wk, "roots": rs.map { ["name": $0.0, "addr": Ut.hex($0.1)] as [String: Any] }, "nodes": n,
-                                "tier1": t1.count, "tier2": t2.count, "heapObjects": hv, "tracked": Int(trf_nobj()), "addedToTracker": added, "newObjects": nw.count]
+                                "tier1": t1.count, "tier2": t2.count, "heapObjects": hv, "tracked": Int(trf_nobj()), "addedToTracker": adn, "newObjects": nw.count]
         if !nw.isEmpty { w["newSample"] = Array(nw.prefix(40)) }
         var tr = [[String: Any]]()
         do {

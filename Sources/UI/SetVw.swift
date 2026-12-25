@@ -29,29 +29,31 @@ final class StVC: Sub, UITextFieldDelegate {
         stk.addArrangedSubview(hdr("Runs on"))
         stk.addArrangedSubview(enc)
         stk.addArrangedSubview(hdr("Scanning"))
-        stk.addArrangedSubview(swr("Full scan", "Play: run every engine inspector, even if not detected", s.full) { [weak self, s] in s.full = $0; self?.rfe() })
-        stk.addArrangedSubview(swr("System classes", "Play: dump Apple frameworks too (large)", s.sysC) { [s] in s.sysC = $0 })
-        stk.addArrangedSubview(swr("JSC hook", "Play: capture JavaScriptCore calls, needs relaunch", s.jhk) { [s] in s.jhk = $0 })
+        stk.addArrangedSubview(swr("Full scan", "All engines, even undetected", s.full) { [weak self, s] in s.full = $0; self?.rfe() })
+        stk.addArrangedSubview(swr("System classes", "Include Apple frameworks", s.sysC) { [s] in s.sysC = $0 })
+        stk.addArrangedSubview(swr("JSC hook", "Capture JSC calls (relaunch)", s.jhk) { [s] in s.jhk = $0 })
         stk.addArrangedSubview(hdr("Recording"))
-        stk.addArrangedSubview(swr("Auto-trace", "Play: Dynamic Dump also traces, finds HP, gold, cooldowns, positions and exports one zip", s.atr) { [s] in s.atr = $0 })
-        stk.addArrangedSubview(swr("Static at start", "Play: include a static snapshot in the zip, runs in the background", s.ast) { [s] in s.ast = $0 })
-        stk.addArrangedSubview(swr("Auto-hooks", "Play: hook the hottest functions and app view methods while tracing", s.ahk) { [s] in s.ahk = $0 })
-        stk.addArrangedSubview(swr("Auto-start recording", "Play: begin a dynamic dump at launch", s.aRec) { [s] in s.aRec = $0 })
-        stk.addArrangedSubview(swr("Method hooks", "Play: hook methods while recording", s.hook) { [s] in s.hook = $0 })
-        stk.addArrangedSubview(swr("Deep scan", "Play: scan classes while recording", s.deep) { [s] in s.deep = $0 })
-        stk.addArrangedSubview(sgr("Recording interval", "Seconds between samples", ivls.map { "\($0)s" },
+        stk.addArrangedSubview(swr("Auto-trace", "Find HP, gold, cooldowns while recording", s.atr) { [s] in s.atr = $0 })
+        stk.addArrangedSubview(swr("Static at start", "Snapshot in zip at launch", s.ast) { [s] in s.ast = $0 })
+        stk.addArrangedSubview(swr("Auto-hooks", "Hook hot functions while tracing", s.ahk) { [s] in s.ahk = $0 })
+        stk.addArrangedSubview(swr("Auto-start", "Record on launch", s.aRec) { [s] in s.aRec = $0 })
+        stk.addArrangedSubview(swr("Method hooks", "Hook methods while recording", s.hook) { [s] in s.hook = $0 })
+        stk.addArrangedSubview(swr("Deep scan", "Scan classes while recording", s.deep) { [s] in s.deep = $0 })
+        stk.addArrangedSubview(sgr("Interval", "Sample rate", ivls.map { "\($0)s" },
                                             ivls.firstIndex(of: s.ivl) ?? 1) { [s, ivls] in s.ivl = ivls[$0] })
-        stk.addArrangedSubview(swr("Lite mode", "Play: light capture, fewer scans, view diffs on a budget", s.lit) { [s] in s.lit = $0 })
-        stk.addArrangedSubview(swr("Auto-save", "Play: write the recording to disk while it runs, survives a freeze", s.asv) { [s] in s.asv = $0 })
-        stk.addArrangedSubview(sgr("Auto-save interval", "Seconds between saves", asis.map { "\($0)s" },
+        stk.addArrangedSubview(swr("Lite mode", "Fewer scans, lower overhead", s.lit) { [s] in s.lit = $0 })
+        stk.addArrangedSubview(swr("Auto-save", "Write to disk while recording", s.asv) { [s] in s.asv = $0 })
+        stk.addArrangedSubview(sgr("Save interval", "Between saves", asis.map { "\($0)s" },
                                    asis.firstIndex(of: s.asi) ?? 1) { [s, asis] in s.asi = asis[$0] })
         stk.addArrangedSubview(hdr("Network"))
-        stk.addArrangedSubview(swr("Network capture", "Play: capture URLSession traffic", s.non) { [s] in s.non = $0 })
-        stk.addArrangedSubview(swr("Socket capture", "Play: log DNS lookups and TCP/UDP connects of native code, needs relaunch", s.skt) { [s] in s.skt = $0 })
-        stk.addArrangedSubview(swr("Proxy mode", "Play: full bodies via URLProtocol, needs relaunch", s.prx) { [s] in s.prx = $0 })
+        stk.addArrangedSubview(swr("Network", "URLSession traffic", s.non) { [s] in s.non = $0 })
+        stk.addArrangedSubview(swr("Socket", "DNS and TCP/UDP (relaunch)", s.skt) { [s] in s.skt = $0 })
+        stk.addArrangedSubview(swr("Proxy", "Full bodies via URLProtocol (relaunch)", s.prx) { [s] in s.prx = $0 })
         stk.addArrangedSubview(hdr("Output"))
-        stk.addArrangedSubview(sgr("Output format", "Used for every dump file", ["JSON", "Plain text"], s.fmt == .json ? 0 : 1) { [s] in s.fmt = $0 == 0 ? .json : .text })
+        stk.addArrangedSubview(sgr("Format", "Dump file format", ["JSON", "Text"], s.fmt == .json ? 0 : 1) { [s] in s.fmt = $0 == 0 ? .json : .text })
         stk.addArrangedSubview(flr())
+        stk.addArrangedSubview(hdr("Privacy"))
+        stk.addArrangedSubview(swr("Hide on record", "Hide overlay during screen recording", s.hrc) { [s] in s.hrc = $0 })
         stk.addArrangedSubview(hdr("Export"))
         stk.addArrangedSubview(xpr())
         stk.addArrangedSubview(hdr("About"))
@@ -63,8 +65,8 @@ final class StVC: Sub, UITextFieldDelegate {
     }
     private func ecl() -> Gls {
         let g = Gls(mat: .ult, rad: 14)
-        let t = UILabel(); t.text = "Detected engines"; t.font = .systemFont(ofSize: 15, weight: .semibold); t.textColor = Thm.txt
-        let st = UILabel(); st.text = "Each inspector runs only when its engine is found."; st.font = .systemFont(ofSize: 12); st.textColor = Thm.sec; st.numberOfLines = 0
+        let t = UILabel(); t.text = "Engines"; t.font = .systemFont(ofSize: 15, weight: .semibold); t.textColor = Thm.txt
+        let st = UILabel(); st.text = "Runs when detected"; st.font = .systemFont(ofSize: 12); st.textColor = Thm.sec; st.numberOfLines = 0
         egr.axis = .vertical; egr.spacing = 8
         inf.font = .monospacedSystemFont(ofSize: 11, weight: .regular); inf.textColor = Thm.sec; inf.numberOfLines = 0
         let bi = Bundle.main.infoDictionary ?? [:]
@@ -112,12 +114,12 @@ final class StVC: Sub, UITextFieldDelegate {
         }
         let c = btn("Clear", "trash") { NLog.sh.wipe() }
         let r1 = UIStackView(arrangedSubviews: [a, b, c]); r1.axis = .horizontal; r1.spacing = 8; r1.distribution = .fillEqually
-        return card("Export", "\(NLog.sh.ents.count) requests captured. HAR keeps timings, cookies and redirects.", acy: r1, vert: true)
+        return card("Export", "\(NLog.sh.ents.count) requests", acy: r1, vert: true)
     }
     private func abt() -> UIView {
         let v = Cfg.ver
         let r = btn("Reset settings", "arrow.counterclockwise") { [weak self] in Cfg.sh.rst(); self?.navigationController?.popViewController(animated: true) }
-        return card("Hexiar \(v)", "Runtime inspector for iOS apps. Hold three fingers for 0.6 s to show or hide.", acy: r, vert: true)
+        return card("Hexiar \(v)", "iOS runtime inspector", acy: r, vert: true)
     }
     private func bld() {
         egr.arrangedSubviews.forEach { $0.removeFromSuperview() }
@@ -194,7 +196,7 @@ final class StVC: Sub, UITextFieldDelegate {
         tf.heightAnchor.constraint(equalToConstant: 38).isActive = true
         tf.delegate = self
         tf.addAction(UIAction { [s] _ in s.cFil = tf.text ?? "" }, for: .editingChanged)
-        return card("Class filter", "Comma-separated class-name prefixes or module/image names. Empty = app classes only.", acy: tf, vert: true)
+        return card("Class filter", "Prefixes or modules, comma-separated", acy: tf, vert: true)
     }
     func textFieldShouldReturn(_ tf: UITextField) -> Bool { tf.resignFirstResponder() }
 }

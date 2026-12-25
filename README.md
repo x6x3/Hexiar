@@ -53,3 +53,6 @@ Frida-like tracing on jailbroken devices: hook functions by RVA (args, return, s
 ## Auto-trace (v1.0.5)
 
 Dynamic Dump now traces by itself. Press Record, play (menu, match, shop), press Stop, and one `hexiar_dump_<time>.zip` is saved with: `recording.json`, `network.json`, `network.har`, `static.json`, `trace.json`, `frequency.json`, `hp_analysis.json`, `gold_analysis.json`, `cooldown_analysis.json`, `position_analysis.json`, `pointer_tree.json`, `memory_watches.json`, `summary.txt` and `metadata.json`. Settings has an Auto-trace switch (on by default).
+
+## Capture
+One-tap snapshot of everything on screen (views, SwiftUI, classes with method offsets, device motion), saved as JSON under Saved.

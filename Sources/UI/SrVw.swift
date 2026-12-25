@@ -429,7 +429,7 @@ final class SrBkVC: BAsk, UITableViewDataSource, UITableViewDelegate {
         tbl.estimatedRowHeight = 66
         tbl.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(tbl)
-        eml.text = "No bookmarks yet.\nTap the star on a result."
+        eml.text = "No bookmarks"
         eml.numberOfLines = 0; eml.textAlignment = .center
         eml.textColor = Thm.ter; eml.font = .systemFont(ofSize: 14)
         eml.translatesAutoresizingMaskIntoConstraints = false
