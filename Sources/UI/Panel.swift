@@ -1,0 +1,141 @@
+import UIKit
+final class Panel: UIViewController {
+    private let stl = UILabel()
+    private var dynC: GCrd!
+    private var netC: GCrd!
+    private let rBtn = PBtn()
+    private let nBtn = PBtn()
+    private let fBtn = PBtn()
+    private var flxC: GCrd!
+    private var uTmr: Timer?
+    private var busy = false
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = .clear
+        title = "Hexiar"
+        let dump = GCrd(icon: "doc.text.magnifyingglass", title: "Dump", subtitle: "Classes, methods, offsets, views")
+        dynC = GCrd(icon: "record.circle", title: "Dynamic Dump", subtitle: "Record live", chev: false)
+        netC = GCrd(icon: "network", title: "Network", subtitle: "HTTP and HTTPS requests")
+        flxC = GCrd(icon: "scope", title: "FLEX", subtitle: "Inspect and edit live views", chev: false)
+        let brw = GCrd(icon: "folder.badge.gearshape", title: "Browse", subtitle: "Files, sandbox and beyond")
+        let svd = GCrd(icon: "folder", title: "Saved", subtitle: "Browse and share files")
+        let stg = GCrd(icon: "slider.horizontal.3", title: "Settings", subtitle: "Interval, filters, format")
+        dump.otp = { [weak self] in self?.runS() }
+        dynC.otp = { [weak self] in self?.togR() }
+        netC.otp = { [weak self] in self?.navigationController?.pushViewController(NetVC(), animated: true) }
+        flxC.otp = { [weak self] in self?.navigationController?.pushViewController(FlxVC(), animated: true) }
+        brw.otp = { [weak self] in self?.navigationController?.pushViewController(BrwVC(nil), animated: true) }
+        svd.otp = { [weak self] in self?.navigationController?.pushViewController(SaveVC(), animated: true) }
+        stg.otp = { [weak self] in self?.navigationController?.pushViewController(SetVC(), animated: true) }
+        rBtn.addTarget(self, action: #selector(rTap), for: .touchUpInside)
+        nBtn.addTarget(self, action: #selector(nTap), for: .touchUpInside)
+        fBtn.addTarget(self, action: #selector(fTap), for: .touchUpInside)
+        flxC.acc.addArrangedSubview(fBtn)
+        dynC.acc.addArrangedSubview(rBtn)
+        netC.acc.addArrangedSubview(nBtn)
+        stl.font = .monospacedSystemFont(ofSize: 11, weight: .medium)
+        stl.textColor = Thm.sec
+        stl.textAlignment = .center
+        let stk = UIStackView(arrangedSubviews: [dump, dynC, netC, flxC, brw, svd, stg, stl])
+        stk.axis = .vertical; stk.spacing = 0
+        stk.setCustomSpacing(10, after: stg)
+        stk.translatesAutoresizingMaskIntoConstraints = false
+        let scr = UIScrollView()
+        scr.alwaysBounceVertical = false
+        scr.showsVerticalScrollIndicator = false
+        scr.delaysContentTouches = false
+        scr.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(scr)
+        scr.addSubview(stk)
+        NSLayoutConstraint.activate([
+            scr.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 4),
+            scr.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            scr.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            scr.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            stk.topAnchor.constraint(equalTo: scr.contentLayoutGuide.topAnchor),
+            stk.bottomAnchor.constraint(equalTo: scr.contentLayoutGuide.bottomAnchor, constant: -8),
+            stk.leadingAnchor.constraint(equalTo: scr.contentLayoutGuide.leadingAnchor),
+            stk.trailingAnchor.constraint(equalTo: scr.contentLayoutGuide.trailingAnchor),
+            stk.widthAnchor.constraint(equalTo: scr.frameLayoutGuide.widthAnchor)
+        ])
+        NotificationCenter.default.addObserver(self, selector: #selector(rfs), name: .rcc, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(rfs), name: .ntu, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(rfs), name: .fxc, object: nil)
+        rfs()
+    }
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        navigationController?.setNavigationBarHidden(false, animated: animated)
+        rfs()
+    }
+    @objc private func rTap() { togR() }
+    @objc private func nTap() {
+        Cfg.sh.non.toggle()
+        Hpt.tap()
+        rfs()
+    }
+    @objc private func fTap() {
+        Flex.sh.on.toggle()
+        Hpt.tap()
+        rfs()
+        if Flex.sh.on { OvMgr.sh.root?.cls() }
+    }
+    @objc private func rfs() {
+        fBtn.kind = Flex.sh.on ? .pause : .play
+        flxC.sLbl.text = Flex.sh.on ? "Select mode, tap any view" : "Inspect and edit live views"
+        let rec = DyRec.sh.isr
+        dynC.tLbl.text = busy ? "Building dump" : "Dynamic Dump"
+        dynC.ico.tintColor = rec ? Thm.red : Thm.txt
+        rBtn.kind = rec ? .stop : .play
+        let on = Cfg.sh.non
+        nBtn.kind = on ? .pause : .play
+        netC.sLbl.text = on ? "Capturing" : "Paused"
+        uTmr?.invalidate(); uTmr = nil
+        if rec {
+            uTmr = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in self?.ust() }
+        } else {
+            dynC.sLbl.text = busy ? "Collecting data" : "Record live every \(Cfg.sh.ivl)s"
+        }
+        ust()
+    }
+    private func ust() {
+        let net = NLog.sh.ents.count
+        if DyRec.sh.isr {
+            let r = DyRec.sh
+            let e = Int(r.elp)
+            stl.text = String(format: "REC %02d:%02d  %d events  %d req", e / 60, e % 60, r.evc, net)
+            stl.textColor = Thm.red
+            dynC.sLbl.text = "Recording, tap stop to export"
+        } else {
+            stl.text = "\(net) requests captured"
+            stl.textColor = Thm.sec
+        }
+    }
+    private func runS() {
+        let vc = DmpVC(title: "Static Dump", aShr: true) {
+            let dump = RtIns.sDmp()
+            let fmt = Cfg.sh.fmt
+            let text = Rndr.rnd(dump, fmt: fmt)
+            return (text, FilMg.sh.save(pfx: "static", cont: text, ext: fmt.ext))
+        }
+        navigationController?.pushViewController(vc, animated: true)
+    }
+    private func togR() {
+        guard !busy else { return }
+        if DyRec.sh.isr {
+            busy = true
+            rfs()
+            DyRec.sh.eRec { [weak self] url, prev in
+                guard let self = self else { return }
+                self.busy = false
+                self.rfs()
+                Hpt.suc()
+                let vc = DmpVC(title: "Recording", aShr: true) { (prev ?? "", url) }
+                self.navigationController?.pushViewController(vc, animated: true)
+            }
+        } else {
+            DyRec.sh.sRec()
+            Hpt.tap(.heavy)
+        }
+    }
+}

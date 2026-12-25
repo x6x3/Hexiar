@@ -1,0 +1,13 @@
+Package: com.x6x3.hexiar
+Name: Hexiar
+Version: 1.0
+Architecture: ARC
+Maintainer: Ali Al-Sharif
+Author: Ali Al-Sharif
+Section: Tweaks
+Depends: mobilesubstrate, firmware (>= 15.0)
+Homepage: https://x6x3.github.io
+Icon: https://x6x3.github.io/repo/icons/hexiar.png
+Depiction: https://x6x3.github.io/repo/hexiar.html
+SileoDepiction: https://x6x3.github.io/repo/hexiar.json
+Description: See inside an iPhone app while it runs

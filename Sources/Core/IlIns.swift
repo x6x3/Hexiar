@@ -1,0 +1,148 @@
+import Foundation
+import MachO
+final class IlWr {
+    private let h: FileHandle?
+    private var buf = Data()
+    let path: String
+    init(_ u: URL) {
+        path = u.path
+        FileManager.default.createFile(atPath: u.path, contents: nil)
+        h = try? FileHandle(forWritingTo: u)
+    }
+    func add(_ d: Data) {
+        buf.append(d)
+        buf.append(10)
+        if buf.count > 1_048_576 { fsh() }
+    }
+    func fsh() {
+        if buf.isEmpty { return }
+        try? h?.write(contentsOf: buf)
+        buf.removeAll(keepingCapacity: true)
+    }
+    func end() {
+        fsh()
+        try? h?.close()
+    }
+}
+enum IlIns {
+    static let key = ["libil2cpp", "GameAssembly", "UnityFramework"]
+    static let sysA = ["mscorlib", "System", "Mono.", "UnityEngine", "Unity.", "netstandard", "Newtonsoft", "Facades", "I18N", "Boo."]
+    static let cap = 1500
+    static func imgs() -> [String] {
+        var o = [String]()
+        for i in 0..<_dyld_image_count() {
+            guard let c = _dyld_get_image_name(i) else { continue }
+            let p = String(cString: c)
+            if key.contains(where: { p.contains($0) }) { o.append(p) }
+        }
+        return o
+    }
+    static func mta() -> [String: Any] {
+        let fm = FileManager.default
+        var path: String?
+        let dir = RtIns.adr + "/Data/Managed/Metadata/global-metadata.dat"
+        if fm.fileExists(atPath: dir) {
+            path = dir
+        } else if let en = fm.enumerator(atPath: RtIns.adr) {
+            while let f = en.nextObject() as? String {
+                if en.level > 8 { en.skipDescendants(); continue }
+                if (f as NSString).lastPathComponent == "global-metadata.dat" { path = RtIns.adr + "/" + f; break }
+            }
+        }
+        guard let p = path else { return [:] }
+        var o: [String: Any] = ["path": p]
+        o["size"] = ((try? fm.attributesOfItem(atPath: p))?[.size] as? NSNumber)?.intValue ?? 0
+        if let h = FileHandle(forReadingAtPath: p) {
+            let b = h.readData(ofLength: 8)
+            try? h.close()
+            if b.count == 8 {
+                let m = b.withUnsafeBytes { $0.loadUnaligned(fromByteOffset: 0, as: UInt32.self) }
+                let v = b.withUnsafeBytes { $0.loadUnaligned(fromByteOffset: 4, as: Int32.self) }
+                o["magic"] = Ut.hex(UInt(m))
+                o["valid"] = m == 0xFAB11BAF
+                o["version"] = Int(v)
+            }
+        }
+        return o
+    }
+    static func sys(_ n: String) -> Bool { sysA.contains { n.hasPrefix($0) } }
+    static func dmp() -> [String: Any] {
+        let ims = imgs()
+        let md = mta()
+        var o: [String: Any] = ["detected": false, "apiReady": false, "images": ims]
+        if !md.isEmpty { o["metadata"] = md }
+        guard i2ld() else {
+            o["detected"] = !ims.isEmpty || !md.isEmpty
+            o["assemblies"] = [String]()
+            o["classes"] = [[String: Any]]()
+            o["totalClasses"] = 0; o["totalMethods"] = 0; o["totalFields"] = 0
+            return o
+        }
+        o["detected"] = true
+        for (k, v) in i2if() { o["\(k)"] = v }
+        guard i2dm() != nil else {
+            o["initialized"] = false
+            o["assemblies"] = [String]()
+            o["classes"] = [[String: Any]]()
+            o["totalClasses"] = 0; o["totalMethods"] = 0; o["totalFields"] = 0
+            return o
+        }
+        o["initialized"] = true
+        guard (o["apiReady"] as? Bool) == true else {
+            o["assemblies"] = [String]()
+            o["classes"] = [[String: Any]]()
+            o["totalClasses"] = 0; o["totalMethods"] = 0; o["totalFields"] = 0
+            return o
+        }
+        let th = i2at()
+        defer { i2dt(th) }
+        let bs = i2bs()
+        let pfx = Cfg.sh.fPfx
+        let all = Cfg.sh.sysC
+        let wr = IlWr(FilMg.sh.dir.appendingPathComponent("il2cpp_\(Ut.stp()).jsonl"))
+        var nms = [String](), info = [[String: Any]](), cls = [[String: Any]]()
+        var tc = 0, dc = 0, tm = 0, tf = 0, tp = 0
+        for a in i2as() as? [[String: Any]] ?? [] {
+            let n = a["name"] as? String ?? ""
+            nms.append(n)
+            guard let pn = a["img"] as? NSNumber, let im = UnsafeRawPointer(bitPattern: UInt(truncating: pn)) else { continue }
+            let cc = i2ic(im)
+            tc += cc
+            info.append(["name": n, "classes": cc, "system": sys(n)])
+            let hit = pfx.contains { n.localizedCaseInsensitiveContains($0) }
+            if pfx.isEmpty && sys(n) && !all { continue }
+            for i in 0..<cc {
+                autoreleasepool {
+                    guard let k = i2ik(im, i) else { return }
+                    if !pfx.isEmpty && !hit {
+                        let fn = i2kn(k)
+                        if !pfx.contains(where: { fn.hasPrefix($0) }) { return }
+                    }
+                    guard let d = i2cd(k, bs) as? [String: Any] else { return }
+                    var e = d
+                    e["assembly"] = n
+                    dc += 1
+                    tm += d["nm"] as? Int ?? 0
+                    tf += d["nf"] as? Int ?? 0
+                    tp += d["np"] as? Int ?? 0
+                    if JSONSerialization.isValidJSONObject(e),
+                       let x = try? JSONSerialization.data(withJSONObject: e, options: [.withoutEscapingSlashes]) { wr.add(x) }
+                    if cls.count < cap { cls.append(e) }
+                }
+            }
+        }
+        wr.end()
+        o["assemblies"] = nms
+        o["assemblyInfo"] = info
+        o["classes"] = cls
+        o["totalClasses"] = dc
+        o["allClasses"] = tc
+        o["totalMethods"] = tm
+        o["totalFields"] = tf
+        o["totalProperties"] = tp
+        o["truncated"] = dc > cls.count
+        o["scope"] = !pfx.isEmpty ? "filter" : (all ? "all" : "app")
+        o["file"] = wr.path
+        return o
+    }
+}
