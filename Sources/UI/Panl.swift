@@ -8,6 +8,7 @@ final class Panl: UIViewController {
     private let nBtn = PBtn()
     private let fBtn = PBtn()
     private var flxC: GCrd!
+    private var trcC: GCrd!
     private var rcvC: GCrd!
     private var uTmr: Timer?
     private var busy = false
@@ -20,6 +21,8 @@ final class Panl: UIViewController {
         dynC = GCrd(icon: "record.circle", ttl: "Dynamic Dump", sub: "Record live", chev: false)
         netC = GCrd(icon: "network", ttl: "Network", sub: "HTTP and HTTPS requests")
         flxC = GCrd(icon: "scope", ttl: "FLEX", sub: "Inspect and edit live views", chev: false)
+        trcC = GCrd(icon: "waveform.path.ecg", ttl: "Trace", sub: "Hooks, watches, finders, sampler")
+        trcC.otp = { [weak self] in self?.navigationController?.pushViewController(TrVC(), animated: true) }
         let brw = GCrd(icon: "folder.badge.gearshape", ttl: "Browse", sub: "Files, sandbox and beyond")
         let svd = GCrd(icon: "folder", ttl: "Saved", sub: "Browse and share files")
         let stg = GCrd(icon: "slider.horizontal.3", ttl: "Settings", sub: "Interval, filters, format")
@@ -46,7 +49,7 @@ final class Panl: UIViewController {
             self?.rcvC.isHidden = true
             self?.navigationController?.pushViewController(SvVC(), animated: true)
         }
-        let stk = UIStackView(arrangedSubviews: [rcvC, dump, dynC, netC, flxC, brw, svd, stg, stl])
+        let stk = UIStackView(arrangedSubviews: [rcvC, dump, dynC, netC, flxC, trcC, brw, svd, stg, stl])
         stk.axis = .vertical; stk.spacing = 0
         stk.setCustomSpacing(10, after: stg)
         stk.translatesAutoresizingMaskIntoConstraints = false

@@ -7,6 +7,7 @@ TARGET="arm64-apple-ios${MIN_IOS}"
 OUT=build
 mkdir -p "$OUT"
 xcrun --sdk iphoneos clang -target "$TARGET" -isysroot "$SDK" -O2 -c CSupport/constructor.c -o "$OUT/constructor.o"
+xcrun --sdk iphoneos clang -target "$TARGET" -isysroot "$SDK" -O2 -c CSupport/trc.c -o "$OUT/trc.o"
 xcrun --sdk iphoneos swiftc \
     -emit-library \
     -module-name Hexiar \
@@ -18,7 +19,7 @@ xcrun --sdk iphoneos swiftc \
     -import-objc-header Sources/Helpers/ObjCBridge.h \
     -framework UIKit -framework Foundation \
     -Xlinker -install_name -Xlinker "@rpath/Hexiar.dylib" \
-    $(find Sources -name '*.swift' | sort) "$OUT/constructor.o" \
+    $(find Sources -name '*.swift' | sort) "$OUT/constructor.o" "$OUT/trc.o" \
     -o "$OUT/Hexiar.dylib"
 codesign -f -s - "$OUT/Hexiar.dylib"
 echo "Built: $OUT/Hexiar.dylib"

@@ -99,6 +99,7 @@ final class Eng {
         if use("cordova") { o["webview"] = WvIn.dmp() }
         if use("cpp") { o["cpp"] = CxIn.dmp() }
         if use("virtual") { o["virtual"] = VaIn.dmp() }
+        if TrIn.sh.act { o["trace"] = TrIn.sh.dmp() }
         return o
     }
     func live() -> [String: Any] {
@@ -106,6 +107,7 @@ final class Eng {
         if use("jsc") { o["jsc"] = JsIn.cap() }
         if use("flutter") { o["flutter"] = FlIn.cap() }
         if use("cordova") { o["webview"] = WvIn.cap() }
+        if TrIn.sh.act { o["trace"] = TrIn.sh.dmp() }
         return o
     }
     func hks() {
