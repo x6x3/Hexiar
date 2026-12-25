@@ -47,6 +47,18 @@ class Sub: UIViewController {
     }
     @objc func back() { Hpt.tap(); navigationController?.popViewController(animated: true) }
 }
+final class Scl: UIScrollView {
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        canCancelContentTouches = true
+        delaysContentTouches = false
+        showsVerticalScrollIndicator = true
+        alwaysBounceVertical = true
+        keyboardDismissMode = .interactive
+    }
+    required init?(coder: NSCoder) { fatalError() }
+    override func touchesShouldCancel(in v: UIView) -> Bool { true }
+}
 final class Gls: UIView {
     enum Material { case ult, thin, reg }
     let efx: UIVisualEffectView

@@ -5,13 +5,11 @@ final class StVC: Sub, UITextFieldDelegate {
     private let ivls: [Double] = [0.05, 0.1, 0.25, 0.5, 1.0]
     private let enc = UIStackView()
     private let egr = UIStackView()
+    private let inf = UILabel()
     override func viewDidLoad() {
         super.viewDidLoad()
         title = "Settings"
-        let scv = UIScrollView()
-        scv.alwaysBounceVertical = true
-        scv.delaysContentTouches = false
-        scv.keyboardDismissMode = .interactive
+        let scv = Scl()
         scv.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(scv)
         stk.axis = .vertical; stk.spacing = 12
@@ -27,19 +25,29 @@ final class StVC: Sub, UITextFieldDelegate {
             stk.leadingAnchor.constraint(equalTo: scv.frameLayoutGuide.leadingAnchor, constant: 16),
             stk.trailingAnchor.constraint(equalTo: scv.frameLayoutGuide.trailingAnchor, constant: -16)
         ])
+        stk.addArrangedSubview(hdr("Runs on"))
         stk.addArrangedSubview(enc)
+        stk.addArrangedSubview(hdr("Scanning"))
         stk.addArrangedSubview(swr("Full scan", "Play: run every engine inspector, even if not detected", s.full) { [weak self, s] in s.full = $0; self?.rfe() })
-        stk.addArrangedSubview(swr("JSC hook", "Play: capture JavaScriptCore calls, needs relaunch", s.jhk) { [s] in s.jhk = $0 })
-        stk.addArrangedSubview(swr("Auto-start recording", "Play: begin a dynamic dump at launch", s.aRec) { [s] in s.aRec = $0 })
-        stk.addArrangedSubview(swr("Network capture", "Play: capture URLSession traffic", s.non) { [s] in s.non = $0 })
         stk.addArrangedSubview(swr("System classes", "Play: dump Apple frameworks too (large)", s.sysC) { [s] in s.sysC = $0 })
+        stk.addArrangedSubview(swr("JSC hook", "Play: capture JavaScriptCore calls, needs relaunch", s.jhk) { [s] in s.jhk = $0 })
+        stk.addArrangedSubview(hdr("Recording"))
+        stk.addArrangedSubview(swr("Auto-start recording", "Play: begin a dynamic dump at launch", s.aRec) { [s] in s.aRec = $0 })
         stk.addArrangedSubview(swr("Method hooks", "Play: hook methods while recording", s.hook) { [s] in s.hook = $0 })
         stk.addArrangedSubview(swr("Deep scan", "Play: scan classes while recording", s.deep) { [s] in s.deep = $0 })
-        stk.addArrangedSubview(swr("Proxy mode", "Play: full bodies via URLProtocol, needs relaunch", s.prx) { [s] in s.prx = $0 })
         stk.addArrangedSubview(sgr("Recording interval", "Seconds between samples", ivls.map { "\($0)s" },
                                             ivls.firstIndex(of: s.ivl) ?? 1) { [s, ivls] in s.ivl = ivls[$0] })
+        stk.addArrangedSubview(hdr("Network"))
+        stk.addArrangedSubview(swr("Network capture", "Play: capture URLSession traffic", s.non) { [s] in s.non = $0 })
+        stk.addArrangedSubview(swr("Socket capture", "Play: log DNS lookups and TCP/UDP connects of native code, needs relaunch", s.skt) { [s] in s.skt = $0 })
+        stk.addArrangedSubview(swr("Proxy mode", "Play: full bodies via URLProtocol, needs relaunch", s.prx) { [s] in s.prx = $0 })
+        stk.addArrangedSubview(hdr("Output"))
         stk.addArrangedSubview(sgr("Output format", "Used for every dump file", ["JSON", "Plain text"], s.fmt == .json ? 0 : 1) { [s] in s.fmt = $0 == 0 ? .json : .text })
         stk.addArrangedSubview(flr())
+        stk.addArrangedSubview(hdr("Export"))
+        stk.addArrangedSubview(xpr())
+        stk.addArrangedSubview(hdr("About"))
+        stk.addArrangedSubview(abt())
     }
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
@@ -50,7 +58,12 @@ final class StVC: Sub, UITextFieldDelegate {
         let t = UILabel(); t.text = "Detected engines"; t.font = .systemFont(ofSize: 15, weight: .semibold); t.textColor = Thm.txt
         let st = UILabel(); st.text = "Each inspector runs only when its engine is found."; st.font = .systemFont(ofSize: 12); st.textColor = Thm.sec; st.numberOfLines = 0
         egr.axis = .vertical; egr.spacing = 8
-        let col = UIStackView(arrangedSubviews: [t, st, egr])
+        inf.font = .monospacedSystemFont(ofSize: 11, weight: .regular); inf.textColor = Thm.sec; inf.numberOfLines = 0
+        let bi = Bundle.main.infoDictionary ?? [:]
+        let nm = (bi["CFBundleDisplayName"] ?? bi["CFBundleName"]) as? String ?? ProcessInfo.processInfo.processName
+        let dv = UIDevice.current
+        inf.text = "\(nm) \(bi["CFBundleShortVersionString"] as? String ?? "?") (\(bi["CFBundleVersion"] as? String ?? "?"))\n\(Bundle.main.bundleIdentifier ?? "?")\n\(dv.systemName) \(dv.systemVersion)  \(dv.userInterfaceIdiom == .pad ? "iPad" : "iPhone")"
+        let col = UIStackView(arrangedSubviews: [t, inf, st, egr])
         col.axis = .vertical; col.spacing = 8
         col.translatesAutoresizingMaskIntoConstraints = false
         g.cv.addSubview(col)
@@ -67,9 +80,42 @@ final class StVC: Sub, UITextFieldDelegate {
         Eng.sh.warm { [weak self] in self?.bld() }
         bld()
     }
+    private func hdr(_ t: String) -> UILabel {
+        let l = UILabel(); l.text = t.uppercased(); l.font = .systemFont(ofSize: 11, weight: .semibold); l.textColor = Thm.ter
+        return l
+    }
+    private func btn(_ t: String, _ ic: String, _ f: @escaping () -> Void) -> UIButton {
+        var c = UIButton.Configuration.gray()
+        c.title = t; c.image = sym(ic, 13, .medium); c.imagePadding = 6
+        c.baseForegroundColor = Thm.txt; c.cornerStyle = .capsule
+        c.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { var a = $0; a.font = .systemFont(ofSize: 13, weight: .medium); return a }
+        let b = UIButton(configuration: c)
+        b.addAction(UIAction { _ in Hpt.tap(); f() }, for: .touchUpInside)
+        return b
+    }
+    private func xpr() -> UIView {
+        let fmt = s.fmt
+        let a = btn("HAR", "shippingbox") {
+            if let u = FlMg.sh.save(pfx: "network", cont: Rndr.js(NLog.sh.har()), ext: "har") { FlMg.sh.shre(u) }
+        }
+        let b = btn("Network", "network") {
+            let d = NLog.sh.exp()
+            if let u = FlMg.sh.save(pfx: "network", cont: fmt == .json ? Rndr.js(d) : Rndr.txt(d), ext: fmt.ext) { FlMg.sh.shre(u) }
+        }
+        let c = btn("Clear", "trash") { NLog.sh.wipe() }
+        let r1 = UIStackView(arrangedSubviews: [a, b, c]); r1.axis = .horizontal; r1.spacing = 8; r1.distribution = .fillEqually
+        return card("Export", "\(NLog.sh.ents.count) requests captured. HAR keeps timings, cookies and redirects.", acy: r1, vert: true)
+    }
+    private func abt() -> UIView {
+        let v = Cfg.ver
+        let r = btn("Reset settings", "arrow.counterclockwise") { [weak self] in Cfg.sh.rst(); self?.navigationController?.popViewController(animated: true) }
+        return card("Hexiar \(v)", "Runtime inspector for iOS apps. Hold three fingers for 0.6 s to show or hide.", acy: r, vert: true)
+    }
     private func bld() {
         egr.arrangedSubviews.forEach { $0.removeFromSuperview() }
         let ev = Eng.sh.peek() ?? [:]
+        let det = Eng.rows.filter { ev[$0.key] != nil }.map { $0.lbl }
+        inf.text = (inf.text ?? "").components(separatedBy: "\nRuns:").first.map { $0 + "\nRuns: " + (det.isEmpty ? "scanning..." : det.joined(separator: ", ")) }
         let full = s.full
         let rows = Eng.rows
         var i = 0

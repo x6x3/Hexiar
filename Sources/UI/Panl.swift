@@ -42,10 +42,7 @@ final class Panl: UIViewController {
         stk.axis = .vertical; stk.spacing = 0
         stk.setCustomSpacing(10, after: stg)
         stk.translatesAutoresizingMaskIntoConstraints = false
-        let scr = UIScrollView()
-        scr.alwaysBounceVertical = false
-        scr.showsVerticalScrollIndicator = false
-        scr.delaysContentTouches = false
+        let scr = Scl()
         scr.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(scr)
         scr.addSubview(stk)
@@ -63,8 +60,11 @@ final class Panl: UIViewController {
         NotificationCenter.default.addObserver(self, selector: #selector(rfs), name: .rcc, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(rfs), name: .ntu, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(rfs), name: .fxc, object: nil)
+        navigationItem.rightBarButtonItem = UIBarButtonItem(image: sym("gearshape"), style: .plain, target: self, action: #selector(gst))
+        navigationItem.rightBarButtonItem?.accessibilityLabel = "Settings"
         rfs()
     }
+    @objc private func gst() { Hpt.tap(); navigationController?.pushViewController(StVC(), animated: true) }
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         navigationController?.setNavigationBarHidden(false, animated: animated)

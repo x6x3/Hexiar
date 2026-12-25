@@ -381,7 +381,8 @@ enum DpEx {
             "cookies": autoreleasepool { cks() },
             "memory": autoreleasepool { mmy() },
             "codeSigning": autoreleasepool { sgn() },
-            "security": autoreleasepool { scy(hm) }
+            "security": autoreleasepool { scy(hm) },
+            "network": ["captured": NLog.sh.ents.count, "diagnostics": NtIn.sh.diag(), "extra": NtU.agg(NLog.sh.ents)] as [String: Any]
         ]
     }
 }

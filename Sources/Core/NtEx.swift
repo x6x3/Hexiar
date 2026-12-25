@@ -168,7 +168,14 @@ enum NtEx {
                 let f = unsafeBitCast(o, to: CP.self)
                 let b: BP = { me, h in
                     ev(me, ["dir": "send", "type": "ping", "opcode": 9])
-                    f(me, p, h)
+                    let t0 = Date()
+                    let w: @convention(block) (AnyObject?) -> Void = { er in
+                        var d: [String: Any] = ["dir": "recv", "type": "pong", "opcode": 10, "rttMs": Int(Date().timeIntervalSince(t0) * 1000)]
+                        if let x = er as? NSError { d["error"] = x.localizedDescription }
+                        ev(me, d)
+                        unsafeBitCast(h, to: (@convention(block) (AnyObject?) -> Void).self)(er)
+                    }
+                    f(me, p, unsafeBitCast(w, to: AnyObject.self))
                 }
                 return b
             }

@@ -135,6 +135,8 @@ final class DyRc {
                 "events": evs,
                 "network": net,
                 "byDomain": NLog.sh.grp(nl),
+                "networkDiag": NtIn.sh.diag(),
+                "networkExtra": NtU.agg(nl),
                 "endViewHierarchy": VwDm.tree(),
                 "endState": [
                     "classes": Int(objc_getClassList(nil, 0)),
@@ -457,7 +459,9 @@ enum Trc {
         DyRc.sh.rec("control", d)
     }
     static func gest(_ g: UIGestureRecognizer, _ s: Int) {
-        guard DyRc.sh.isr, !(g.view?.window is OvWn) else { return }
+        guard DyRc.sh.isr, !(g.view is OvWn), !(g.view?.window is OvWn) else { return }
+        let gn = NSStringFromClass(type(of: g))
+        if gn.hasPrefix("_UISystemGesture") || gn.hasPrefix("_UIKeyboard") { return }
         var d: [String: Any] = [
             "class": NSStringFromClass(type(of: g)), "address": Ut.ptr(g),
             "state": ["possible", "began", "changed", "ended", "cancelled", "failed"][max(0, min(s, 5))],

@@ -1,13 +1,16 @@
 import UIKit
 private final class NCel: GCel {
     func conf(_ e: NEnt) {
-        bLbl.text = e.code.map(String.init) ?? (e.error != nil ? "ERR" : "...")
+        bLbl.text = e.code.map(String.init) ?? (e.error != nil ? "ERR" : (e.kind == "socket" ? "SOCK" : "..."))
         let code = e.code ?? 0
         bLbl.textColor = e.error != nil || code >= 400 ? .systemRed : code >= 300 ? .systemOrange : code >= 200 ? .systemGreen : Thm.sec
         tLbl.text = "\(e.mtd)  \(e.path)"
         var sub = e.host
         if let d = e.dur { sub += "  \(Int(d * 1000)) ms" }
-        if e.fin { sub += "  \(ByteCountFormatter.string(fromByteCount: Int64(e.rsSz), countStyle: .file))" }
+        if e.fin && e.kind != "socket" { sub += "  \(ByteCountFormatter.string(fromByteCount: Int64(e.rsSz), countStyle: .file))" }
+        if let p = e.tm["protocol"] as? String { sub += "  \(p)" }
+        if e.pin { sub += "  PIN" }
+        if let c = e.ecat { sub += "  \(c)" }
         sLbl.text = sub
     }
 }
@@ -45,7 +48,10 @@ final class NtVC: Sub, UITableViewDataSource, UITableViewDelegate {
         navigationItem.rightBarButtonItems = [
             UIBarButtonItem(customView: pBtn),
             UIBarButtonItem(image: sym("trash"), style: .plain, target: self, action: #selector(clr)),
-            UIBarButtonItem(image: sym("square.and.arrow.up"), style: .plain, target: self, action: #selector(expA))
+            UIBarButtonItem(image: sym("square.and.arrow.up"), menu: UIMenu(children: [
+                UIAction(title: "Export dump", image: sym("doc.text")) { [weak self] _ in self?.expA() },
+                UIAction(title: "Export HAR", image: sym("shippingbox")) { [weak self] _ in self?.expH() }
+            ]))
         ]
         pBtn.addTarget(self, action: #selector(togN), for: .touchUpInside)
         NotificationCenter.default.addObserver(self, selector: #selector(chg), name: .ntu, object: nil)
@@ -73,6 +79,10 @@ final class NtVC: Sub, UITableViewDataSource, UITableViewDelegate {
         let dmp = NLog.sh.exp()
         let cont = fmt == .json ? Rndr.js(dmp) : Rndr.txt(dmp)
         if let u = FlMg.sh.save(pfx: "network", cont: cont, ext: fmt.ext) { FlMg.sh.shre(u) }
+    }
+    @objc private func expH() {
+        Hpt.tap()
+        if let u = FlMg.sh.save(pfx: "network", cont: Rndr.js(NLog.sh.har()), ext: "har") { FlMg.sh.shre(u) }
     }
     func tableView(_ t: UITableView, numberOfRowsInSection s: Int) -> Int { itms.count }
     func tableView(_ t: UITableView, cellForRowAt ip: IndexPath) -> UITableViewCell {

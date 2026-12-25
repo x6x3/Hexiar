@@ -5,6 +5,7 @@ enum Fmt: String {
 }
 final class Cfg {
     static let sh = Cfg()
+    static let ver = "1.0.2"
     private let d = UserDefaults.standard
     private func k(_ s: String) -> String { "Hexiar." + s }
     var aRec: Bool {
@@ -57,6 +58,13 @@ final class Cfg {
     var jhk: Bool {
         get { (d.object(forKey: k("jsHook")) as? Bool) ?? true }
         set { d.set(newValue, forKey: k("jsHook")) }
+    }
+    var skt: Bool {
+        get { (d.object(forKey: k("socket")) as? Bool) ?? true }
+        set { d.set(newValue, forKey: k("socket")) }
+    }
+    func rst() {
+        for x in ["autoStart", "interval", "filter", "network", "proxy", "system", "format", "hook", "deep", "hookCap", "full", "jsHook", "socket"] { d.removeObject(forKey: k(x)) }
     }
     var bRt: Bool {
         get { (d.object(forKey: k("btnRight")) as? Bool) ?? true }

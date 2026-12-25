@@ -139,6 +139,77 @@ final class NtPs {
         dh(c, "URLSession:task:didCompleteWithError:") { t, x in NtPs.sh.cmp(t, x as? Error) }
         dh(c, "URLSession:task:didFinishCollectingMetrics:") { t, x in NtPs.sh.mtr(t, x) }
         dh(c, "URLSession:downloadTask:didFinishDownloadingToURL:") { t, x in NtPs.sh.dlf(t, x) }
+        chl(c)
+        wsd(c)
+    }
+    private func chl(_ c0: AnyClass) {
+        let s = NSSelectorFromString("URLSession:task:didReceiveChallenge:completionHandler:")
+        guard class_getInstanceMethod(c0, s) != nil else { return }
+        let c: AnyClass = own(c0, s)
+        let key = NSStringFromClass(c) + "|chl"
+        lk.lock()
+        if hkd.contains(key) { lk.unlock(); return }
+        hkd.insert(key)
+        lk.unlock()
+        typealias C = @convention(c) (AnyObject, Selector, AnyObject, AnyObject, AnyObject, AnyObject) -> Void
+        typealias B = @convention(block) (AnyObject, AnyObject, AnyObject, AnyObject, AnyObject) -> Void
+        typealias H = @convention(block) (Int, AnyObject?) -> Void
+        Swzl.hk(c, s) { o in
+            let f = unsafeBitCast(o, to: C.self)
+            let b: B = { me, ses, t, ch, h in
+                guard let ac = ch as? URLAuthenticationChallenge,
+                      ac.protectionSpace.authenticationMethod == NSURLAuthenticationMethodServerTrust,
+                      let tr = ac.protectionSpace.serverTrust else { f(me, s, ses, t, ch, h); return }
+                let hs = ac.protectionSpace.host
+                var er: CFError?
+                let ok = SecTrustEvaluateWithError(tr, &er)
+                let cr = NtU.cer(tr)
+                let orig = unsafeBitCast(h, to: H.self)
+                let w: H = { dp, cd in
+                    let bl = dp == 2 || dp == 3
+                    let vd = bl ? (ok ? "pinned-reject" : "invalid-reject") : (cd != nil ? (ok ? "accepted-custom" : "bypass-accepted") : "default")
+                    var o: [String: Any] = ["t": Ut.iso(Date()), "host": hs, "systemTrusted": ok, "disposition": dp, "verdict": vd,
+                                            "chain": cr.map { $0["sha256"] ?? "" }]
+                    if let e = er { o["trustError"] = CFErrorCopyDescription(e) as String? ?? "" }
+                    NtU.pnr(o)
+                    NtIn.sh.cnt(bl ? "pinBlocked" : "pinPassed")
+                    if let id = NtPs.sh.box(t, make: false)?.id, id != 0 {
+                        NLog.sh.upd(id) { e in
+                            e.pin = vd == "pinned-reject"
+                            e.tls["pinning"] = vd
+                            e.tls["systemTrusted"] = ok
+                            e.tls["chain"] = cr
+                        }
+                    }
+                    orig(dp, cd)
+                }
+                f(me, s, ses, t, ch, unsafeBitCast(w, to: AnyObject.self))
+            }
+            return b
+        }
+        NtIn.sh.log("pin hook \(NSStringFromClass(c))")
+    }
+    private func wsd(_ c0: AnyClass) {
+        let s = NSSelectorFromString("URLSession:webSocketTask:didCloseWithCode:reason:")
+        guard class_getInstanceMethod(c0, s) != nil else { return }
+        let c: AnyClass = own(c0, s)
+        let key = NSStringFromClass(c) + "|wsc"
+        lk.lock()
+        if hkd.contains(key) { lk.unlock(); return }
+        hkd.insert(key)
+        lk.unlock()
+        typealias C = @convention(c) (AnyObject, Selector, AnyObject, AnyObject, Int, AnyObject?) -> Void
+        typealias B = @convention(block) (AnyObject, AnyObject, AnyObject, Int, AnyObject?) -> Void
+        Swzl.hk(c, s) { o in
+            let f = unsafeBitCast(o, to: C.self)
+            let b: B = { me, ses, t, code, r in
+                var d: [String: Any] = ["dir": "recv", "type": "close", "opcode": 8, "code": code]
+                if let r = r as? Data { d["reason"] = String(data: r, encoding: .utf8) ?? "" }
+                NtEx.ev(t, d)
+                f(me, s, ses, t, code, r)
+            }
+            return b
+        }
     }
     func box(_ t: AnyObject, make: Bool = true) -> Bx? {
         if let b = objc_getAssociatedObject(t, kTb) as? Bx { return b }
@@ -223,11 +294,11 @@ final class NtPs {
                 e.rsH = h.allHeaderFields.reduce(into: [String: String]()) { $0["\($1.key)"] = "\($1.value)" }
             }
             if let m = resp?.mimeType { e.mime = m }
-            if let d = bd { e.rsB = Ut.bstr(d); e.rsSz = max(b.tot, d.count) } else if b.tot > 0 { e.rsSz = b.tot }
+            if let d = bd { e.sb(d); e.rsSz = max(b.tot, d.count) } else if b.tot > 0 { e.rsSz = b.tot }
             if http == nil, let l = resp?.expectedContentLength, l > 0, e.rsSz == 0 { e.rsSz = Int(l) }
             if let c = cur?.allHTTPHeaderFields, !c.isEmpty { e.rqH = c }
             if let cu = cur?.url?.absoluteString, let ou = orig?.url?.absoluteString, cu != ou { e.rdTo = cu }
-            if let x = er { e.error = (x as NSError).code == NSURLErrorCancelled ? "cancelled" : x.localizedDescription }
+            if let x = er { e.fail(x) }
         }
         if DyRc.sh.isr, let e = NLog.sh.ent(id) {
             DyRc.sh.rec("network", [
@@ -243,8 +314,10 @@ final class NtPs {
         let st = t as? URLSessionTask
         let id = ens(b, st)
         guard id != 0 else { return }
+        let ch = NtU.chn(m)
         NLog.sh.upd(id) { e in
             e.tm = d
+            e.chn = ch
             for (k, v) in tl { e.tls[k] = v }
         }
         if let st = st, st.response != nil || st.error != nil, st.state == .completed || b.tot > 0 {

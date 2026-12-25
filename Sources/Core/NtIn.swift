@@ -25,6 +25,12 @@ struct NEnt {
     var tls: [String: Any] = [:]
     var ws: [[String: Any]] = []
     var cll: [String] = []
+    var ecat: String?
+    var ecod: Int?
+    var chn: [[String: Any]] = []
+    var dec: String?
+    var dsz = 0
+    var pin = false
     var host: String { URL(string: url)?.host ?? url }
     var path: String {
         guard let u = URL(string: url) else { return url }
@@ -33,6 +39,19 @@ struct NEnt {
     var qry: [[String: String]] {
         guard let c = URLComponents(string: url) else { return [] }
         return (c.queryItems ?? []).map { ["name": $0.name, "value": $0.value ?? ""] }
+    }
+    mutating func fail(_ x: Error) {
+        let n = x as NSError
+        ecod = n.code
+        error = n.code == NSURLErrorCancelled ? "cancelled" : x.localizedDescription
+        let c = NtU.ecat(n)
+        ecat = (pin && c == "cancelled") ? "pinning" : c
+    }
+    mutating func sb(_ d: Data) {
+        let en = NtEx.hv(rsH, "content-encoding")
+        if let x = NtU.dcmp(d, en) {
+            rsB = Ut.bstr(x); dec = en ?? "auto"; dsz = x.count
+        } else { rsB = Ut.bstr(d) }
     }
     func dict() -> [String: Any] {
         var d: [String: Any] = [
@@ -44,6 +63,7 @@ struct NEnt {
         if !qry.isEmpty { d["query"] = qry }
         if let v = rqB {
             d["requestBody"] = v
+            if let f = NtU.pty(v, NtEx.hv(rqH, "content-type")) { d["requestFormatted"] = f }
             if let j = Ut.jobj(v) { d["requestJSON"] = j }
             else if (rqH.first { $0.key.lowercased() == "content-type" }?.value ?? "").contains("x-www-form-urlencoded") {
                 var c = URLComponents(); c.query = v
@@ -54,10 +74,19 @@ struct NEnt {
         if let v = rsB {
             d["responseBody"] = v
             if let j = Ut.jobj(v) { d["responseJSON"] = j }
+            else if let f = NtU.pty(v, mime) { d["responseFormatted"] = f }
         }
         if let v = mime { d["mimeType"] = v }
         if let v = dur { d["durationMs"] = Int(v * 1000) }
         if let v = error { d["error"] = v }
+        if let v = ecat { d["errorCategory"] = v }
+        if let v = ecod { d["errorCode"] = v }
+        if let v = dec { d["decompressed"] = ["encoding": v, "decodedSize": dsz] as [String: Any] }
+        if pin { d["pinningBlocked"] = true }
+        if !chn.isEmpty { d["chain"] = chn }
+        if let p = tm["protocol"] as? String { d["protocol"] = p }
+        let rc = NtU.ckp(NtEx.hv(rqH, "cookie")), sc = NtU.rck(rsH, url).map { NtU.cdc($0) }
+        if !rc.isEmpty || !sc.isEmpty { d["cookies"] = ["request": rc, "response": sc] as [String: Any] }
         if let v = rdf { d["redirectedFrom"] = v }
         if let v = rdTo { d["redirectTo"] = v }
         if !tm.isEmpty { d["timing"] = tm }
@@ -73,7 +102,8 @@ struct NEnt {
         s += "Started: \(Ut.iso(beg))\nCorrelation: \(cid)\n"
         if let c = code { s += "Status: \(c)\n" }
         if let d = dur { s += "Duration: \(Int(d * 1000)) ms\n" }
-        if let e = error { s += "Error: \(e)\n" }
+        if let e = error { s += "Error: \(e) [\(ecat ?? "?")]\n" }
+        if pin { s += "Pinning: blocked by app trust check\n" }
         if let r = rdf { s += "Redirected from: #\(r)\n" }
         if let r = rdTo { s += "Redirect to: \(r)\n" }
         if !tm.isEmpty {
@@ -86,10 +116,14 @@ struct NEnt {
         }
         s += "\n--- Request Headers ---\n"
         for k in rqH.keys.sorted() { s += "\(k): \(rqH[k]!)\n" }
-        if let b = rqB { s += "\n--- Request Body ---\n\(b)\n" }
+        if let b = rqB { s += "\n--- Request Body ---\n\(NtU.pty(b, NtEx.hv(rqH, "content-type")) ?? b)\n" }
         s += "\n--- Response Headers ---\n"
         for k in rsH.keys.sorted() { s += "\(k): \(rsH[k]!)\n" }
-        if let b = rsB { s += "\n--- Response Body (\(rsSz) bytes) ---\n\(b)\n" }
+        if let b = rsB { s += "\n--- Response Body (\(rsSz) bytes\(dec.map { ", decoded from " + $0 } ?? "")) ---\n\(NtU.pty(b, mime) ?? b)\n" }
+        if !chn.isEmpty {
+            s += "\n--- Redirect Chain ---\n"
+            for (i, h) in chn.enumerated() { s += "#\(i) \(h["method"] ?? "") \(h["url"] ?? "") -> \(h["status"] ?? "-")\n" }
+        }
         if !ws.isEmpty {
             s += "\n--- WebSocket Messages ---\n"
             for m in ws { s += "\(m["dir"] ?? "") \(m["type"] ?? "") \(m["data"] ?? "")\n" }
@@ -97,38 +131,72 @@ struct NEnt {
         if !cll.isEmpty { s += "\n--- Caller ---\n" + cll.joined(separator: "\n") + "\n" }
         return s
     }
-    func har() -> [String: Any] {
+    func har(hop: Int? = nil) -> [String: Any] {
         func nv(_ h: [String: String]) -> [[String: String]] { h.keys.sorted().map { ["name": $0, "value": h[$0]!] } }
-        let ct = rqH.first { $0.key.lowercased() == "content-type" }?.value ?? ""
+        let pr = tm["protocol"] as? String ?? ""
+        let h2 = pr == "h2" || pr == "h3"
+        let ver = tm["httpVersion"] as? String ?? "HTTP/1.1"
+        var u = url, m = mtd, rh = rqH, sh = rsH, st = code ?? 0, rd = rdTo ?? "", ms = Double(Int((dur ?? 0) * 1000))
+        var beg2 = beg
+        if let i = hop, i < chn.count {
+            let c = chn[i]
+            u = c["url"] as? String ?? url; m = c["method"] as? String ?? mtd
+            rh = c["requestHeaders"] as? [String: String] ?? [:]; sh = c["responseHeaders"] as? [String: String] ?? [:]
+            st = c["status"] as? Int ?? 0
+            rd = i + 1 < chn.count ? (chn[i + 1]["url"] as? String ?? "") : ""
+            ms = c["ms"] as? Double ?? 0
+            beg2 = beg.addingTimeInterval(Double(i) * 0.001)
+        }
+        let uu = URL(string: u)
+        var rqL = nv(rh), rsL = nv(sh)
+        if h2, let x = uu {
+            let au = x.host.map { $0 + (x.port.map { ":\($0)" } ?? "") } ?? ""
+            let pt = (x.path.isEmpty ? "/" : x.path) + (x.query.map { "?" + $0 } ?? "")
+            rqL = [[":method", m], [":authority", au], [":scheme", x.scheme ?? "https"], [":path", pt]].map { ["name": $0[0], "value": $0[1]] } + rqL
+            rsL = [["name": ":status", "value": "\(st)"]] + rsL
+        }
+        let ct = NtEx.hv(rh, "content-type") ?? ""
+        let rqC = NtU.ckp(NtEx.hv(rh, "cookie")).map { ["name": $0["name"] ?? "", "value": $0["value"] ?? ""] }
+        let rsC: [[String: Any]] = NtU.rck(sh, u).map { c in
+            var o: [String: Any] = ["name": c.name, "value": c.value, "path": c.path, "domain": c.domain, "httpOnly": c.isHTTPOnly, "secure": c.isSecure]
+            if let x = c.expiresDate { o["expires"] = Ut.iso(x) }
+            return o
+        }
         var rq: [String: Any] = [
-            "method": mtd, "url": url, "httpVersion": tm["httpVersion"] as? String ?? "HTTP/1.1",
-            "cookies": [], "headers": nv(rqH), "queryString": qry,
-            "headersSize": -1, "bodySize": rqSz
+            "method": m, "url": u, "httpVersion": ver, "cookies": rqC, "headers": rqL,
+            "queryString": URLComponents(string: u)?.queryItems?.map { ["name": $0.name, "value": $0.value ?? ""] } ?? [],
+            "headersSize": hop == nil ? (tm["reqHeaderBytes"] as? Int ?? -1) : -1, "bodySize": hop == nil ? (tm["reqBodyBytes"] as? Int ?? rqSz) : 0
         ]
-        if let b = rqB { rq["postData"] = ["mimeType": ct, "text": b] }
-        let ms = Double(Int((dur ?? 0) * 1000))
-        func t(_ k: String) -> Double { (tm[k] as? Double) ?? -1 }
+        if hop == nil, let b = rqB { rq["postData"] = ["mimeType": ct, "text": b] }
+        func t(_ k: String) -> Double { hop == nil ? ((tm[k] as? Double) ?? -1) : -1 }
+        var cn: [String: Any] = ["size": hop == nil ? rsSz : 0, "mimeType": hop == nil ? (mime ?? "") : ""]
+        if hop == nil { cn["text"] = rsB ?? ""; if dec != nil { cn["compression"] = max(0, rsSz - dsz) } }
         let rs: [String: Any] = [
-            "status": code ?? 0, "statusText": HTTPURLResponse.localizedString(forStatusCode: code ?? 0),
-            "httpVersion": tm["httpVersion"] as? String ?? "HTTP/1.1", "cookies": [], "headers": nv(rsH),
-            "content": ["size": rsSz, "mimeType": mime ?? "", "text": rsB ?? ""],
-            "redirectURL": rdTo ?? "", "headersSize": -1, "bodySize": rsSz
+            "status": st, "statusText": HTTPURLResponse.localizedString(forStatusCode: st),
+            "httpVersion": ver, "cookies": rsC, "headers": rsL, "content": cn,
+            "redirectURL": rd, "headersSize": hop == nil ? (tm["rspHeaderBytes"] as? Int ?? -1) : -1,
+            "bodySize": hop == nil ? (tm["rspBodyBytes"] as? Int ?? rsSz) : 0
         ]
         var e: [String: Any] = [
-            "startedDateTime": Ut.iso(beg), "time": ms, "request": rq, "response": rs, "cache": [:] as [String: Any],
+            "startedDateTime": Ut.iso(beg2), "time": ms, "request": rq, "response": rs, "cache": [:] as [String: Any],
             "timings": [
-                "blocked": -1, "dns": t("dnsMs"), "connect": t("connectMs"), "ssl": t("tlsMs"),
+                "blocked": t("blockedMs"), "dns": t("dnsMs"), "connect": t("connectMs"), "ssl": t("tlsMs"),
                 "send": t("sendMs"), "wait": t("ttfbMs"), "receive": t("receiveMs")
             ] as [String: Any],
             "_id": id, "_correlationId": cid, "_kind": kind
         ]
+        if let i = hop { e["_hop"] = i }
         if let a = tm["remoteAddress"] as? String { e["serverIPAddress"] = a }
+        if let p = tm["connId"] as? String { e["connection"] = p }
+        if !pr.isEmpty { e["_protocol"] = pr }
+        if hop != nil { return e }
         if let r = rdf { e["_redirectedFrom"] = r }
         if !tls.isEmpty { e["_tls"] = tls }
         if !ws.isEmpty { e["_webSocketMessages"] = ws }
         if let g = NtEx.grpc(self) { e["_grpc"] = g }
         if !cll.isEmpty { e["_caller"] = cll }
-        if let er = error { e["_error"] = er }
+        if let er = error { e["_error"] = er; e["_errorCategory"] = ecat ?? "other" }
+        if pin { e["_pinningBlocked"] = true }
         return e
     }
 }
@@ -177,13 +245,26 @@ final class NLog {
     func har(_ list: [NEnt]? = nil) -> [String: Any] {
         ["log": [
             "version": "1.2",
-            "creator": ["name": "Hexiar", "version": "1.0.1"],
-            "pages": [], "entries": (list ?? ents).map { $0.har() }
+            "creator": ["name": "Hexiar", "version": Cfg.ver],
+            "pages": [], "entries": (list ?? ents).flatMap { e -> [[String: Any]] in
+                (0..<max(e.chn.count - 1, 0)).map { e.har(hop: $0) } + [e.har()]
+            }
         ] as [String: Any]]
     }
     func exp(_ list: [NEnt]? = nil) -> [String: Any] {
         let l = list ?? ents
-        return ["requests": l.map { $0.dict() }, "byDomain": grp(l), "count": l.count, "connections": NtEx.cns(l), "diagnostics": NtIn.sh.diag()]
+        var sg = [String: Int]()
+        let rq: [[String: Any]] = l.map { e in
+            var d = e.dict()
+            if e.kind == "http" || e.kind == "webview" {
+                let k = e.mtd + " " + e.url + "|" + String((e.rqB ?? "").prefix(256))
+                if let f = sg[k] { d["duplicateOf"] = f } else { sg[k] = e.id }
+            }
+            return d
+        }
+        var o: [String: Any] = ["requests": rq, "byDomain": grp(l), "count": l.count, "connections": NtEx.cns(l), "diagnostics": NtIn.sh.diag()]
+        for (k, v) in NtU.agg(l) { o[k] = v }
+        return o
     }
     private func ntf() {
         DispatchQueue.main.async { NotificationCenter.default.post(name: .ntu, object: nil) }
@@ -255,7 +336,10 @@ final class NtIn {
             return (b.timeIntervalSince(a) * 1000 * 10).rounded() / 10
         }
         var d = [String: Any]()
+        if let v = ms(t.fetchStartDate, t.domainLookupStartDate ?? t.connectStartDate ?? t.requestStartDate) { d["blockedMs"] = v }
         if let v = ms(t.domainLookupStartDate, t.domainLookupEndDate) { d["dnsMs"] = v }
+        if t.domainLookupStartDate != nil { NtU.dns(t.request.url?.host, t.remoteAddress, ms(t.domainLookupStartDate, t.domainLookupEndDate)) }
+        else if let a = t.remoteAddress { NtU.dns(t.request.url?.host, a, nil) }
         if let v = ms(t.connectStartDate, t.connectEndDate) { d["connectMs"] = v }
         if let v = ms(t.secureConnectionStartDate, t.secureConnectionEndDate) { d["tlsMs"] = v }
         if let v = ms(t.requestStartDate, t.requestEndDate) { d["sendMs"] = v }
@@ -281,6 +365,7 @@ final class NtIn {
             d["connId"] = "\(b):\(t.localPort ?? 0)>\(a):\(t.remotePort ?? 0)"
         }
         d["multipath"] = t.isMultipath
+        d["cacheHit"] = t.resourceFetchType == .localCache
         d["transactions"] = m.transactionMetrics.count
         d["reqHeaderBytes"] = Int(t.countOfRequestHeaderBytesSent)
         d["reqBodyBytes"] = Int(t.countOfRequestBodyBytesSent)
@@ -466,6 +551,7 @@ final class NtIn {
         }
         ps.web()
         ps.wch()
+        NtSk.ini()
         log("setup done mode=\(prx ? "proxy" : "passive")")
     }
     private func wsh() {
@@ -489,6 +575,11 @@ final class NtIn {
             let b: BR = { me, h in
                 let w: @convention(block) (AnyObject?, NSError?) -> Void = { m, e in
                     if let m = m { NtIn.sh.wsl(me, "recv", m) }
+                    if let x = e {
+                        var d: [String: Any] = ["dir": "recv", "type": "error", "error": x.localizedDescription, "errorCode": x.code]
+                        if let cc = hkvc(me, "closeCode") as? NSNumber, cc.intValue != 0 { d["closeCode"] = cc.intValue }
+                        NtEx.ev(me, d)
+                    }
                     h(m, e)
                 }
                 f(me, rs, w)
@@ -620,15 +711,15 @@ final class NPrt: URLProtocol, URLSessionDataDelegate {
             e.fin = true
             e.dur = Date().timeIntervalSince(stt)
             e.rsSz = n
-            e.rsB = Ut.bstr(data)
             for (k, v) in tl { e.tls[k] = v }
             if let h = http {
                 e.code = h.statusCode
                 e.rsH = h.allHeaderFields.reduce(into: [String: String]()) { $0["\($1.key)"] = "\($1.value)" }
             }
+            e.sb(data)
             e.rdTo = loc
             e.mime = rsp?.mimeType
-            if let err = error { e.error = err.localizedDescription }
+            if let err = error { e.fail(err) }
         }
         if DyRc.sh.isr, let e = NLog.sh.ent(eId) {
             DyRc.sh.rec("network", [
@@ -667,8 +758,10 @@ final class NPrt: URLProtocol, URLSessionDataDelegate {
     func urlSession(_ s: URLSession, task: URLSessionTask, didFinishCollecting m: URLSessionTaskMetrics) {
         let (d, tl) = NtIn.mtr(m)
         if d.isEmpty { return }
+        let ch = NtU.chn(m)
         NLog.sh.upd(eId) { e in
             e.tm = d
+            e.chn = ch
             for (k, v) in tl { e.tls[k] = v }
         }
     }
@@ -687,20 +780,7 @@ final class NPrt: URLProtocol, URLSessionDataDelegate {
             var err: CFError?
             d["trusted"] = SecTrustEvaluateWithError(tr, &err)
             if let e = err { d["trustError"] = CFErrorCopyDescription(e) as String? ?? "" }
-            var chn = [[String: Any]]()
-            for c in (SecTrustCopyCertificateChain(tr) as? [SecCertificate]) ?? [] {
-                var ci: [String: Any] = ["subject": SecCertificateCopySubjectSummary(c) as String? ?? ""]
-                let data = SecCertificateCopyData(c) as Data
-                var h = [UInt8](repeating: 0, count: Int(CC_SHA256_DIGEST_LENGTH))
-                data.withUnsafeBytes { _ = CC_SHA256($0.baseAddress, CC_LONG(data.count), &h) }
-                ci["sha256"] = h.map { String(format: "%02x", $0) }.joined()
-                ci["size"] = data.count
-                if let k = SecCertificateCopyKey(c), let a = SecKeyCopyAttributes(k) as? [String: Any] {
-                    ci["keySize"] = a[kSecAttrKeySizeInBits as String] ?? 0
-                    ci["keyType"] = "\(a[kSecAttrKeyType as String] ?? "")"
-                }
-                chn.append(ci)
-            }
+            let chn = NtU.cer(tr)
             d["chain"] = chn
             tls = d
         }
