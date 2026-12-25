@@ -7,6 +7,8 @@ See inside an iPhone app while it runs. A tweak for jailbroken iPhones.
 - **Dump**:
   - Classes, methods, offsets and views.
   - Unity (`il2cpp`) and React Native (Hermes) apps too.
+  - C and C++ (symbols, vtables, class tree), Swift (types, vtables), JavaScriptCore, Flutter, Xamarin and Cordova or Capacitor apps.
+  - Every dump starts with an `engines` list of what was found. Turn on Full scan in Settings to run every inspector.
 - **Record**:
   - Calls, touches and screens, live.
 - **Network**:
@@ -17,6 +19,8 @@ See inside an iPhone app while it runs. A tweak for jailbroken iPhones.
   - Browse and edit what the app keeps.
 
 Hold three fingers in any app to open it. Do it again to put it away.
+
+The panel adapts to portrait and landscape, on iPhone and iPad. On a keyboard, Cmd+D dumps, Cmd+R records, Cmd+O shows or hides the panel.
 
 Network sessions that were opened before Hexiar loads, and background sessions, are not captured.
 

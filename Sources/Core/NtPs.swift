@@ -25,8 +25,8 @@ private typealias C4 = @convention(c) (AnyObject, Selector, AnyObject, AnyObject
 private typealias B4 = @convention(block) (AnyObject, AnyObject, AnyObject, AnyObject?) -> Void
 private typealias CW = @convention(c) (AnyObject, Selector, AnyObject?) -> AnyObject?
 private typealias BW = @convention(block) (AnyObject, AnyObject?) -> AnyObject?
-final class NetPs {
-    static let sh = NetPs()
+final class NtPs {
+    static let sh = NtPs()
     private let lk = NSLock()
     private var spc = [HSp]()
     private var hkd = Set<String>()
@@ -35,7 +35,7 @@ final class NetPs {
     private var kvb = false
     func hook(_ cn: String, _ sel: String, meta: Bool = false, _ mk: @escaping (IMP) -> Any) {
         var sp = HSp(cn: cn, sel: sel, meta: meta, mk: mk)
-        if !inst(&sp) { NetIn.sh.log("hook pending \(cn) \(sel)") }
+        if !inst(&sp) { NtIn.sh.log("hook pending \(cn) \(sel)") }
         lk.lock(); spc.append(sp); lk.unlock()
     }
     private func inst(_ sp: inout HSp) -> Bool {
@@ -44,7 +44,7 @@ final class NetPs {
         guard Swzl.hk(c, s, meta: sp.meta, sp.mk) else { return false }
         let t: AnyClass? = sp.meta ? object_getClass(c) : c
         if let t = t, let m = class_getInstanceMethod(t, s) { sp.imp = method_getImplementation(m) }
-        NetIn.sh.cnt("hooks")
+        NtIn.sh.cnt("hooks")
         return true
     }
     func wch() {
@@ -62,14 +62,14 @@ final class NetPs {
         for i in 0..<l.count {
             var sp = l[i]
             if sp.imp == nil {
-                if sp.trs < 30 { sp.trs += 1; if inst(&sp) { NetIn.sh.log("hook retried ok \(sp.cn) \(sp.sel)"); NetIn.sh.cnt("retried") } }
+                if sp.trs < 30 { sp.trs += 1; if inst(&sp) { NtIn.sh.log("hook retried ok \(sp.cn) \(sp.sel)"); NtIn.sh.cnt("retried") } }
             } else if let c = NSClassFromString(sp.cn) {
                 let t: AnyClass? = sp.meta ? object_getClass(c) : c
                 if let t = t, let m = class_getInstanceMethod(t, NSSelectorFromString(sp.sel)), method_getImplementation(m) != sp.imp {
-                    NetIn.sh.log("hook drift \(sp.cn) \(sp.sel)")
-                    NetIn.sh.cnt("drift")
+                    NtIn.sh.log("hook drift \(sp.cn) \(sp.sel)")
+                    NtIn.sh.cnt("drift")
                     _ = inst(&sp)
-                    NetIn.sh.cnt("reinject")
+                    NtIn.sh.cnt("reinject")
                 }
             }
             l[i] = sp
@@ -77,13 +77,13 @@ final class NetPs {
         lk.lock()
         for i in 0..<min(l.count, spc.count) { spc[i] = l[i] }
         lk.unlock()
-        NetIn.sh.gpx()
+        NtIn.sh.gpx()
     }
     func ses(_ t: URLSessionTask) {
         let o = t as NSObject
         if #available(iOS 15.0, *), let d = t.delegate as AnyObject? { del(d) }
         if kvb { return }
-        guard let s = hkvc(o, "session") as? URLSession else { kvb = true; NetIn.sh.log("session kvc unavailable"); return }
+        guard let s = hkvc(o, "session") as? URLSession else { kvb = true; NtIn.sh.log("session kvc unavailable"); return }
         if objc_getAssociatedObject(s, kSs) != nil { return }
         objc_setAssociatedObject(s, kSs, NSNumber(value: 1), .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
         if let d = s.delegate { del(d as AnyObject) }
@@ -124,8 +124,8 @@ final class NetPs {
             let b: B4 = { _, _, t, x in fn(t, x) }
             class_addMethod(c, s, imp_implementationWithBlock(b), "v@:@@@")
         }
-        NetIn.sh.cnt("delegateHooks")
-        NetIn.sh.log("delegate hook \(NSStringFromClass(c)) \(n) \(has ? "wrap" : "add")")
+        NtIn.sh.cnt("delegateHooks")
+        NtIn.sh.log("delegate hook \(NSStringFromClass(c)) \(n) \(has ? "wrap" : "add")")
     }
     func del(_ d: AnyObject) {
         guard let c = object_getClass(d), hcin(c), hsfc(c) else { return }
@@ -135,10 +135,10 @@ final class NetPs {
         hkd.insert("D|" + nm)
         lk.unlock()
         if seen { return }
-        dh(c, "URLSession:dataTask:didReceiveData:") { t, x in NetPs.sh.rcv(t, x) }
-        dh(c, "URLSession:task:didCompleteWithError:") { t, x in NetPs.sh.cmp(t, x as? Error) }
-        dh(c, "URLSession:task:didFinishCollectingMetrics:") { t, x in NetPs.sh.mtr(t, x) }
-        dh(c, "URLSession:downloadTask:didFinishDownloadingToURL:") { t, x in NetPs.sh.dlf(t, x) }
+        dh(c, "URLSession:dataTask:didReceiveData:") { t, x in NtPs.sh.rcv(t, x) }
+        dh(c, "URLSession:task:didCompleteWithError:") { t, x in NtPs.sh.cmp(t, x as? Error) }
+        dh(c, "URLSession:task:didFinishCollectingMetrics:") { t, x in NtPs.sh.mtr(t, x) }
+        dh(c, "URLSession:downloadTask:didFinishDownloadingToURL:") { t, x in NtPs.sh.dlf(t, x) }
     }
     func box(_ t: AnyObject, make: Bool = true) -> Bx? {
         if let b = objc_getAssociatedObject(t, kTb) as? Bx { return b }
@@ -164,8 +164,8 @@ final class NetPs {
     func ens(_ b: Bx, _ t: URLSessionTask?) -> Int {
         if b.id != 0 { return b.id }
         if let o = b.tk, let ob = objc_getAssociatedObject(o, kTb) as? Bx, ob !== b, ob.id != 0 { b.id = ob.id; return b.id }
-        guard NetIn.sh.on, !NetIn.sh.prx else { NetIn.sh.cnt("skippedOff"); return 0 }
-        guard let req = t?.currentRequest ?? t?.originalRequest ?? b.req, let u = req.url else { NetIn.sh.cnt("noReq"); return 0 }
+        guard NtIn.sh.on, !NtIn.sh.prx else { NtIn.sh.cnt("skippedOff"); return 0 }
+        guard let req = t?.currentRequest ?? t?.originalRequest ?? b.req, let u = req.url else { NtIn.sh.cnt("noReq"); return 0 }
         let sc = u.scheme?.lowercased() ?? ""
         guard sc == "http" || sc == "https" || sc == "ws" || sc == "wss" else { return 0 }
         let us = u.absoluteString
@@ -173,14 +173,14 @@ final class NetPs {
         if let x = body, x.count > 4_000_000 { body = x.prefix(4_000_000) }
         let ws = (t is URLSessionWebSocketTask) || sc == "ws" || sc == "wss"
         b.id = NLog.sh.add(url: us, mtd: ws ? "WS" : (req.httpMethod ?? "GET"), hdr: req.allHTTPHeaderFields ?? [:],
-                               body: Ut.bstr(body), kind: ws ? "ws" : "http", cll: NetIn.sh.cll(us), rqSz: body?.count ?? 0)
+                               body: Ut.bstr(body), kind: ws ? "ws" : "http", cll: NtIn.sh.cll(us), rqSz: body?.count ?? 0)
         if ws, let o = b.tk { objc_setAssociatedObject(o, kAs, NSNumber(value: b.id), .OBJC_ASSOCIATION_RETAIN_NONATOMIC) }
-        NetIn.sh.cnt("entries")
+        NtIn.sh.cnt("entries")
         return b.id
     }
     func res(_ me: AnyObject) {
-        guard NetIn.sh.on, !NetIn.sh.prx, let t = me as? URLSessionTask else { return }
-        NetIn.sh.cnt("resume")
+        guard NtIn.sh.on, !NtIn.sh.prx, let t = me as? URLSessionTask else { return }
+        NtIn.sh.cnt("resume")
         guard let b = box(t) else { return }
         if b.id != 0 { return }
         if t is URLSessionWebSocketTask, objc_getAssociatedObject(t, kAs) != nil { return }
@@ -188,7 +188,7 @@ final class NetPs {
         ens(b, t)
     }
     func rcv(_ t: AnyObject, _ x: AnyObject?) {
-        guard let b = box(t, make: false) else { NetIn.sh.cnt("orphanData"); return }
+        guard let b = box(t, make: false) else { NtIn.sh.cnt("orphanData"); return }
         guard let d = x as? Data else { return }
         b.tot += d.count
         if b.data.count < 4_000_000 { b.data.append(d) }
@@ -204,7 +204,7 @@ final class NetPs {
         return try? h.read(upToCount: 512 * 1024)
     }
     func cmp(_ t: AnyObject, _ e: Error?) {
-        guard let st = t as? URLSessionTask, let b = box(t, make: false) else { NetIn.sh.cnt("orphanComplete"); return }
+        guard let st = t as? URLSessionTask, let b = box(t, make: false) else { NtIn.sh.cnt("orphanComplete"); return }
         fin(b, st, nil, e, body: nil)
     }
     func fin(_ b: Bx, _ t: URLSessionTask?, _ r: URLResponse?, _ er: Error?, body: Data?) {
@@ -229,8 +229,8 @@ final class NetPs {
             if let cu = cur?.url?.absoluteString, let ou = orig?.url?.absoluteString, cu != ou { e.rdTo = cu }
             if let x = er { e.error = (x as NSError).code == NSURLErrorCancelled ? "cancelled" : x.localizedDescription }
         }
-        if DyRec.sh.isr, let e = NLog.sh.ent(id) {
-            DyRec.sh.rec("network", [
+        if DyRc.sh.isr, let e = NLog.sh.ent(id) {
+            DyRc.sh.rec("network", [
                 "id": e.id, "correlationId": e.cid, "method": e.mtd, "url": e.url, "host": e.host,
                 "status": e.code ?? 0, "durationMs": Int((e.dur ?? 0) * 1000),
                 "ttfbMs": e.tm["ttfbMs"] ?? 0, "bytes": e.rsSz, "error": e.error ?? "", "redirectedFrom": e.rdf ?? 0
@@ -239,7 +239,7 @@ final class NetPs {
     }
     func mtr(_ t: AnyObject, _ x: AnyObject?) {
         guard let b = box(t, make: false), let m = x as? URLSessionTaskMetrics else { return }
-        let (d, tl) = NetIn.mtr(m)
+        let (d, tl) = NtIn.mtr(m)
         let st = t as? URLSessionTask
         let id = ens(b, st)
         guard id != 0 else { return }
@@ -259,11 +259,11 @@ final class NetPs {
             var rs = r, er = e
             var xx = x
             if conn { rs = x; xx = r; er = e }
-            if dl { if let u = xx as? URL { d = NetPs.rd(u) } } else { d = xx as? Data }
-            NetPs.sh.fin(b, b.tk as? URLSessionTask, rs as? URLResponse, er as? Error, body: d)
+            if dl { if let u = xx as? URL { d = NtPs.rd(u) } } else { d = xx as? Data }
+            NtPs.sh.fin(b, b.tk as? URLSessionTask, rs as? URLResponse, er as? Error, body: d)
             f(x, r, e)
         }
-        NetIn.sh.cnt("wrapped")
+        NtIn.sh.cnt("wrapped")
         return unsafeBitCast(w, to: AnyObject.self)
     }
     func web() {
@@ -272,8 +272,8 @@ final class NetPs {
             let f = unsafeBitCast(o, to: CW.self)
             let s = NSSelectorFromString("loadRequest:")
             let b: BW = { me, a in
-                if let r = a as? NSURLRequest { NetPs.sh.wkq(r as URLRequest, "load") }
-                if let d = hkvc(me, "navigationDelegate") { NetPs.sh.wk(d as AnyObject) }
+                if let r = a as? NSURLRequest { NtPs.sh.wkq(r as URLRequest, "load") }
+                if let d = hkvc(me, "navigationDelegate") { NtPs.sh.wk(d as AnyObject) }
                 return f(me, s, a)
             }
             return b
@@ -284,7 +284,7 @@ final class NetPs {
             let f = unsafeBitCast(o, to: CD.self)
             let s = NSSelectorFromString("setNavigationDelegate:")
             let b: BD = { me, d in
-                if let d = d { NetPs.sh.wk(d) }
+                if let d = d { NtPs.sh.wk(d) }
                 f(me, s, d)
             }
             return b
@@ -296,14 +296,14 @@ final class NetPs {
         lk.lock(); let seen = hkd.contains(nm); hkd.insert(nm); lk.unlock()
         if seen { return }
         dh(c, "webView:decidePolicyForNavigationAction:decisionHandler:", add: false) { a, _ in
-            if let r = hkvc(a, "request") as? NSURLRequest { NetPs.sh.wkq(r as URLRequest, "nav") }
+            if let r = hkvc(a, "request") as? NSURLRequest { NtPs.sh.wkq(r as URLRequest, "nav") }
         }
         dh(c, "webView:decidePolicyForNavigationResponse:decisionHandler:", add: false) { a, _ in
-            if let r = hkvc(a, "response") as? URLResponse { NetPs.sh.wks(r) }
+            if let r = hkvc(a, "response") as? URLResponse { NtPs.sh.wks(r) }
         }
     }
     func wkq(_ r: URLRequest, _ why: String) {
-        guard NetIn.sh.on, let u = r.url?.absoluteString, u.hasPrefix("http") else { return }
+        guard NtIn.sh.on, let u = r.url?.absoluteString, u.hasPrefix("http") else { return }
         lk.lock()
         if wkp[u] != nil { lk.unlock(); return }
         lk.unlock()
@@ -313,10 +313,10 @@ final class NetPs {
         if wkp.count > 300 { wkp.removeAll() }
         wkp[u] = id
         lk.unlock()
-        NetIn.sh.cnt("webview")
+        NtIn.sh.cnt("webview")
     }
     func wks(_ r: URLResponse) {
-        guard NetIn.sh.on, let u = r.url?.absoluteString, u.hasPrefix("http") else { return }
+        guard NtIn.sh.on, let u = r.url?.absoluteString, u.hasPrefix("http") else { return }
         lk.lock(); let id = wkp.removeValue(forKey: u); lk.unlock()
         let h = r as? HTTPURLResponse
         let ap: (inout NEnt) -> Void = { e in

@@ -4,8 +4,8 @@ struct DFil {
     let size: Int64
     let date: Date
 }
-final class FilMg {
-    static let sh = FilMg()
+final class FlMg {
+    static let sh = FlMg()
     var dir: URL {
         let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
         let dir = docs.appendingPathComponent("HexiarDumps", isDirectory: true)
@@ -44,7 +44,7 @@ final class FilMg {
     func shre(_ url: URL, from src: UIView? = nil) {
         DispatchQueue.main.async {
             let vc = UIActivityViewController(activityItems: [url], applicationActivities: nil)
-            OvMgr.sh.prst(vc, sourceView: src)
+            OvMg.sh.prst(vc, sourceView: src)
         }
     }
 }

@@ -1,7 +1,8 @@
 import UIKit
-final class Panel: UIViewController {
+final class Panl: UIViewController {
     private let stl = UILabel()
     private var dynC: GCrd!
+    private var dmpC: GCrd!
     private var netC: GCrd!
     private let rBtn = PBtn()
     private let nBtn = PBtn()
@@ -13,20 +14,21 @@ final class Panel: UIViewController {
         super.viewDidLoad()
         view.backgroundColor = .clear
         title = "Hexiar"
-        let dump = GCrd(icon: "doc.text.magnifyingglass", title: "Dump", subtitle: "Classes, methods, offsets, views")
-        dynC = GCrd(icon: "record.circle", title: "Dynamic Dump", subtitle: "Record live", chev: false)
-        netC = GCrd(icon: "network", title: "Network", subtitle: "HTTP and HTTPS requests")
-        flxC = GCrd(icon: "scope", title: "FLEX", subtitle: "Inspect and edit live views", chev: false)
-        let brw = GCrd(icon: "folder.badge.gearshape", title: "Browse", subtitle: "Files, sandbox and beyond")
-        let svd = GCrd(icon: "folder", title: "Saved", subtitle: "Browse and share files")
-        let stg = GCrd(icon: "slider.horizontal.3", title: "Settings", subtitle: "Interval, filters, format")
+        let dump = GCrd(icon: "doc.text.magnifyingglass", ttl: "Dump", sub: "Classes, methods, offsets, views")
+        dmpC = dump
+        dynC = GCrd(icon: "record.circle", ttl: "Dynamic Dump", sub: "Record live", chev: false)
+        netC = GCrd(icon: "network", ttl: "Network", sub: "HTTP and HTTPS requests")
+        flxC = GCrd(icon: "scope", ttl: "FLEX", sub: "Inspect and edit live views", chev: false)
+        let brw = GCrd(icon: "folder.badge.gearshape", ttl: "Browse", sub: "Files, sandbox and beyond")
+        let svd = GCrd(icon: "folder", ttl: "Saved", sub: "Browse and share files")
+        let stg = GCrd(icon: "slider.horizontal.3", ttl: "Settings", sub: "Interval, filters, format")
         dump.otp = { [weak self] in self?.runS() }
         dynC.otp = { [weak self] in self?.togR() }
-        netC.otp = { [weak self] in self?.navigationController?.pushViewController(NetVC(), animated: true) }
-        flxC.otp = { [weak self] in self?.navigationController?.pushViewController(FlxVC(), animated: true) }
-        brw.otp = { [weak self] in self?.navigationController?.pushViewController(BrwVC(nil), animated: true) }
-        svd.otp = { [weak self] in self?.navigationController?.pushViewController(SaveVC(), animated: true) }
-        stg.otp = { [weak self] in self?.navigationController?.pushViewController(SetVC(), animated: true) }
+        netC.otp = { [weak self] in self?.navigationController?.pushViewController(NtVC(), animated: true) }
+        flxC.otp = { [weak self] in self?.navigationController?.pushViewController(FxVC(), animated: true) }
+        brw.otp = { [weak self] in self?.navigationController?.pushViewController(BrVC(nil), animated: true) }
+        svd.otp = { [weak self] in self?.navigationController?.pushViewController(SvVC(), animated: true) }
+        stg.otp = { [weak self] in self?.navigationController?.pushViewController(StVC(), animated: true) }
         rBtn.addTarget(self, action: #selector(rTap), for: .touchUpInside)
         nBtn.addTarget(self, action: #selector(nTap), for: .touchUpInside)
         fBtn.addTarget(self, action: #selector(fTap), for: .touchUpInside)
@@ -67,6 +69,11 @@ final class Panel: UIViewController {
         super.viewWillAppear(animated)
         navigationController?.setNavigationBarHidden(false, animated: animated)
         rfs()
+        Eng.sh.warm { [weak self] in self?.rfe() }
+    }
+    private func rfe() {
+        let ks = Eng.sh.inc()
+        dmpC.sLbl.text = ks.isEmpty ? "Classes, methods, offsets, views" : "Includes " + Eng.sh.lbl(ks)
     }
     @objc private func rTap() { togR() }
     @objc private func nTap() {
@@ -78,12 +85,12 @@ final class Panel: UIViewController {
         Flex.sh.on.toggle()
         Hpt.tap()
         rfs()
-        if Flex.sh.on { OvMgr.sh.root?.cls() }
+        if Flex.sh.on { OvMg.sh.root?.cls() }
     }
     @objc private func rfs() {
         fBtn.kind = Flex.sh.on ? .pause : .play
         flxC.sLbl.text = Flex.sh.on ? "Select mode, tap any view" : "Inspect and edit live views"
-        let rec = DyRec.sh.isr
+        let rec = DyRc.sh.isr
         dynC.tLbl.text = busy ? "Building dump" : "Dynamic Dump"
         dynC.ico.tintColor = rec ? Thm.red : Thm.txt
         rBtn.kind = rec ? .stop : .play
@@ -100,8 +107,8 @@ final class Panel: UIViewController {
     }
     private func ust() {
         let net = NLog.sh.ents.count
-        if DyRec.sh.isr {
-            let r = DyRec.sh
+        if DyRc.sh.isr {
+            let r = DyRc.sh
             let e = Int(r.elp)
             stl.text = String(format: "REC %02d:%02d  %d events  %d req", e / 60, e % 60, r.evc, net)
             stl.textColor = Thm.red
@@ -111,30 +118,32 @@ final class Panel: UIViewController {
             stl.textColor = Thm.sec
         }
     }
-    private func runS() {
-        let vc = DmpVC(title: "Static Dump", aShr: true) {
-            let dump = RtIns.sDmp()
+    func runS() {
+        let ks = Eng.sh.peek() != nil ? Eng.sh.inc() : []
+        let vc = DpVC(ttl: "Static Dump", aShr: true) {
+            let dump = RtIn.sDmp()
             let fmt = Cfg.sh.fmt
             let text = Rndr.rnd(dump, fmt: fmt)
-            return (text, FilMg.sh.save(pfx: "static", cont: text, ext: fmt.ext))
+            return (text, FlMg.sh.save(pfx: "static", cont: text, ext: fmt.ext))
         }
+        vc.hint = ks.isEmpty ? nil : "Dumping " + Eng.sh.lbl(ks)
         navigationController?.pushViewController(vc, animated: true)
     }
-    private func togR() {
+    func togR() {
         guard !busy else { return }
-        if DyRec.sh.isr {
+        if DyRc.sh.isr {
             busy = true
             rfs()
-            DyRec.sh.eRec { [weak self] url, prev in
+            DyRc.sh.eRec { [weak self] url, prev in
                 guard let self = self else { return }
                 self.busy = false
                 self.rfs()
                 Hpt.suc()
-                let vc = DmpVC(title: "Recording", aShr: true) { (prev ?? "", url) }
+                let vc = DpVC(ttl: "Recording", aShr: true) { (prev ?? "", url) }
                 self.navigationController?.pushViewController(vc, animated: true)
             }
         } else {
-            DyRec.sh.sRec()
+            DyRc.sh.sRec()
             Hpt.tap(.heavy)
         }
     }

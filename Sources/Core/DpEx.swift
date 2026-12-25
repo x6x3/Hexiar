@@ -24,7 +24,7 @@ enum DpEx {
         }
     }
     static func mix() -> UInt32? {
-        let ex = RtIns.aex
+        let ex = RtIn.aex
         for i in 0..<_dyld_image_count() {
             if let c = _dyld_get_image_name(i), String(cString: c) == ex { return i }
         }
@@ -35,24 +35,12 @@ enum DpEx {
         for i in 0..<_dyld_image_count() {
             guard let c = _dyld_get_image_name(i) else { continue }
             let p = String(cString: c)
-            if Ut.isMe(p) || RtIns.isy(p) { continue }
-            if RtIns.isa(p) { o.append((i, p)) }
+            if Ut.isMe(p) || RtIn.isy(p) { continue }
+            if RtIn.isa(p) { o.append((i, p)) }
         }
         return o
     }
-    static func swm() -> [[String: Any]] {
-        var out = [[String: Any]]()
-        for (i, p) in aix() {
-            guard let d = hswf(i, 8000) as? [String: Any] else { continue }
-            let t = d["types"] as? [[String: Any]] ?? []
-            let pr = d["protocols"] as? [String] ?? []
-            let cf = d["conformances"] as? [[String: Any]] ?? []
-            if t.isEmpty && pr.isEmpty && cf.isEmpty { continue }
-            out.append(["image": p, "typeCount": t.count, "protocolCount": pr.count, "conformanceCount": cf.count,
-                        "types": t, "protocols": pr, "conformances": cf])
-        }
-        return out
-    }
+    static func swm() -> [[String: Any]] { SwIn.dmp() }
     static func bnd() -> [[String: Any]] {
         var seen = Set<String>(), out = [[String: Any]]()
         let all = Bundle.allBundles + Bundle.allFrameworks
@@ -60,18 +48,18 @@ enum DpEx {
             let p = b.bundlePath
             if seen.contains(p) || out.count > 400 { continue }
             seen.insert(p)
-            if RtIns.isy(p) && !Cfg.sh.sysC { continue }
+            if RtIn.isy(p) && !Cfg.sh.sysC { continue }
             var d: [String: Any] = ["path": p, "id": b.bundleIdentifier ?? "", "loaded": b.isLoaded,
                                     "executable": b.executablePath ?? ""]
             if let i = b.infoDictionary { d["info"] = jsn(i) }
             out.append(d)
         }
-        if let en = FileManager.default.enumerator(atPath: RtIns.adr) {
+        if let en = FileManager.default.enumerator(atPath: RtIn.adr) {
             while let f = en.nextObject() as? String {
                 if en.level > 4 { en.skipDescendants(); continue }
                 let e = (f as NSString).pathExtension
                 if ["framework", "bundle", "appex", "xpc"].contains(e) {
-                    let p = RtIns.adr + "/" + f
+                    let p = RtIn.adr + "/" + f
                     en.skipDescendants()
                     if seen.contains(p) || out.count > 400 { continue }
                     seen.insert(p)
@@ -242,7 +230,7 @@ enum DpEx {
             guard let c = _dyld_get_image_name(i) else { continue }
             let p = String(cString: c)
             if Ut.isMe(p) { continue }
-            let sy = RtIns.isy(p)
+            let sy = RtIn.isy(p)
             let inC = hinc(i)
             if sy {
                 sys += 1
@@ -258,7 +246,7 @@ enum DpEx {
             d["base"] = Ut.hex(UInt(bitPattern: _dyld_get_image_header(i)))
             d["slide"] = Ut.hex(UInt(bitPattern: _dyld_get_image_vmaddr_slide(i)))
             d["inSharedCache"] = inC
-            let own = RtIns.isa(p)
+            let own = RtIn.isa(p)
             d["inApp"] = own
             if (d["hasSignature"] as? Bool) != true { uns.append(p) }
             if own { app.append(d) } else { frn.append(d) }
@@ -314,7 +302,7 @@ enum DpEx {
             let l = n.lowercased()
             guard ck.contains(where: { l.contains($0) }), let c = objc_lookUpClass(n), let im = class_getImageName(c) else { continue }
             let p = String(cString: im)
-            if RtIns.isy(p) || Ut.isMe(p) { continue }
+            if RtIn.isy(p) || Ut.isMe(p) { continue }
             cls.append(["class": n, "image": (p as NSString).lastPathComponent])
             if cls.count > 100 { break }
         }
@@ -325,7 +313,7 @@ enum DpEx {
             if let d = a["NSPinnedDomains"] { pin["pinnedDomains"] = jsn(d) }
         }
         var crt = [String]()
-        if let en = FileManager.default.enumerator(atPath: RtIns.adr) {
+        if let en = FileManager.default.enumerator(atPath: RtIn.adr) {
             while let f = en.nextObject() as? String {
                 if en.level > 5 { en.skipDescendants(); continue }
                 if ["cer", "der", "crt", "pem", "p12", "pfx"].contains((f as NSString).pathExtension.lowercased()) { crt.append(f) }
@@ -386,7 +374,6 @@ enum DpEx {
     }
     static func all(_ hm: [String: Any]) -> [String: Any] {
         [
-            "swiftMetadata": autoreleasepool { swm() },
             "bundles": autoreleasepool { bnd() },
             "entitlements": autoreleasepool { ents() },
             "userDefaults": autoreleasepool { dfs() },
@@ -394,7 +381,6 @@ enum DpEx {
             "cookies": autoreleasepool { cks() },
             "memory": autoreleasepool { mmy() },
             "codeSigning": autoreleasepool { sgn() },
-            "il2cpp": autoreleasepool { IlIns.dmp() },
             "security": autoreleasepool { scy(hm) }
         ]
     }

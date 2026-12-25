@@ -18,7 +18,7 @@ private final class FCel: GCel {
         sLbl.text = "\(ByteCountFormatter.string(fromByteCount: f.size, countStyle: .file))  \(DateFormatter.localizedString(from: f.date, dateStyle: .medium, timeStyle: .medium))"
     }
 }
-final class SaveVC: Sub, UITableViewDataSource, UITableViewDelegate {
+final class SvVC: Sub, UITableViewDataSource, UITableViewDelegate {
     private let tbl = UITableView(frame: .zero, style: .plain)
     private let eml = UILabel()
     private var fle: [DFil] = []
@@ -47,7 +47,7 @@ final class SaveVC: Sub, UITableViewDataSource, UITableViewDelegate {
     }
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
-        fle = FilMg.sh.list()
+        fle = FlMg.sh.list()
         eml.isHidden = !fle.isEmpty
         tbl.reloadData()
     }
@@ -56,7 +56,7 @@ final class SaveVC: Sub, UITableViewDataSource, UITableViewDelegate {
         let c = t.dequeueReusableCell(withIdentifier: "c", for: ip) as! FCel
         let f = fle[ip.row]
         c.conf(f)
-        c.osh = { [weak c] in FilMg.sh.shre(f.url, from: c?.shb) }
+        c.osh = { [weak c] in FlMg.sh.shre(f.url, from: c?.shb) }
         return c
     }
     func tableView(_ t: UITableView, didSelectRowAt ip: IndexPath) {
@@ -64,12 +64,12 @@ final class SaveVC: Sub, UITableViewDataSource, UITableViewDelegate {
         Hpt.tap()
         let url = fle[ip.row].url
         navigationController?.pushViewController(
-            DmpVC(title: url.lastPathComponent) { (FilMg.sh.prev(url), url) }, animated: true)
+            DpVC(ttl: url.lastPathComponent) { (FlMg.sh.prev(url), url) }, animated: true)
     }
     func tableView(_ t: UITableView, trailingSwipeActionsConfigurationForRowAt ip: IndexPath) -> UISwipeActionsConfiguration? {
         let del = UIContextualAction(style: .destructive, title: "Delete") { [weak self] _, _, done in
             guard let self = self else { return done(false) }
-            FilMg.sh.dlt(self.fle[ip.row].url)
+            FlMg.sh.dlt(self.fle[ip.row].url)
             self.fle.remove(at: ip.row)
             t.deleteRows(at: [ip], with: .fade)
             self.eml.isHidden = !self.fle.isEmpty

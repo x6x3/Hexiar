@@ -12,8 +12,8 @@ enum BPrv {
     case text(String)
     case img(UIImage)
 }
-final class FBrws {
-    static let sh = FBrws()
+final class FBrw {
+    static let sh = FBrw()
     private let fm = FileManager.default
     func rts() -> [(String, String, URL)] {
         let h = NSHomeDirectory()

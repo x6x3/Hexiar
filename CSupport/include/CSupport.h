@@ -1,3 +1,3 @@
-#ifndef CSupport_h
-#define CSupport_h
+#ifndef CS_H
+#define CS_H
 #endif

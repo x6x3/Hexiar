@@ -1,12 +1,12 @@
 import UIKit
-enum VwDmp {
+enum VwDm {
     private static let maxN = 20_000
     static func wins() -> [UIWindow] {
         Ut.onM {
             UIApplication.shared.connectedScenes
                 .compactMap { $0 as? UIWindowScene }
                 .flatMap { $0.windows }
-                .filter { !($0 is OvWin) }
+                .filter { !($0 is OvWn) }
         }
     }
     static func aWin() -> UIWindow? {

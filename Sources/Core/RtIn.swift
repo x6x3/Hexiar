@@ -23,7 +23,7 @@ private func hpof(_ p: Protocol) -> [Protocol] {
     defer { free(UnsafeMutableRawPointer(l)) }
     return (0..<Int(n)).map { l[$0] }
 }
-enum RtIns {
+enum RtIn {
     static let aex: String = Bundle.main.executablePath ?? ""
     static let adr: String = Bundle.main.bundlePath
     static func isa(_ p: String) -> Bool {
@@ -324,7 +324,8 @@ enum RtIns {
         for (k, v) in cx.sel.sorted(by: { $0.value.count > $1.value.count }).prefix(6000) where v.count > 1 {
             xr.append(["selector": k, "implementers": v.count, "classes": v])
         }
-        let hm = HmIns.dmp()
+        let sc = Eng.sh.sec()
+        let hm = sc["hermes"] as? [String: Any] ?? [:]
         let ims = imgs(deep: true)
         let fws = ims.filter { ($0["system"] as? Bool) == false && ($0["version"] != nil || (($0["path"] as? String) ?? "").contains(".framework/")) }
         var res: [String: Any] = [
@@ -343,13 +344,13 @@ enum RtIns {
             ],
             "images": ims,
             "frameworks": fws,
-            "viewHierarchy": VwDmp.tree(),
-            "hermes": hm,
+            "viewHierarchy": VwDm.tree(),
             "classes": clss,
             "protocols": cx.prt.values.sorted { ($0["name"] as? String ?? "") < ($1["name"] as? String ?? "") },
             "selectorXref": xr,
             "selrefs": srf()
         ]
+        for (k, v) in sc { res[k] = v }
         for (k, v) in DpEx.all(hm) { res[k] = v }
         return res
     }
@@ -362,12 +363,21 @@ enum Rndr {
         }
     }
     static func js(_ obj: Any) -> String {
+        if var d = obj as? [String: Any], let en = d.removeValue(forKey: "engines"), !d.isEmpty, d.count < 200 {
+            let a = jraw(en), b = jraw(d)
+            if b.count < 40_000_000, a.hasPrefix("{"), b.hasPrefix("{\n") {
+                return "{\n  \"engines\" : " + a.replacingOccurrences(of: "\n", with: "\n  ") + ",\n" + b.dropFirst(2)
+            }
+        }
+        return jraw(obj)
+    }
+    private static func jraw(_ obj: Any) -> String {
         guard JSONSerialization.isValidJSONObject(obj),
               let data = try? JSONSerialization.data(withJSONObject: obj, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]),
               let s = String(data: data, encoding: .utf8) else { return "\(obj)" }
         return s
     }
-    private static let ord = ["meta", "app", "summary", "frameworks", "images", "security", "viewHierarchy", "initialViewHierarchy", "categories", "timeline", "events", "network", "hermes", "classes", "protocols", "selectorXref", "selrefs", "il2cpp", "swiftMetadata", "bundles", "entitlements", "userDefaults", "urlCache", "cookies", "memory", "codeSigning", "endState", "endViewHierarchy"]
+    private static let ord = ["engines", "meta", "app", "summary", "frameworks", "images", "security", "viewHierarchy", "initialViewHierarchy", "categories", "timeline", "events", "network", "hermes", "classes", "protocols", "selectorXref", "selrefs", "il2cpp", "jsc", "flutter", "xamarin", "webview", "cpp", "virtual", "swiftMetadata", "bundles", "entitlements", "userDefaults", "urlCache", "cookies", "memory", "codeSigning", "endState", "endViewHierarchy"]
     static func txt(_ dump: [String: Any]) -> String {
         var s = ""
         let keys = dump.keys.sorted { (ord.firstIndex(of: $0) ?? 99, $0) < (ord.firstIndex(of: $1) ?? 99, $1) }

@@ -63,8 +63,8 @@ struct NEnt {
         if !tm.isEmpty { d["timing"] = tm }
         if !tls.isEmpty { d["tls"] = tls }
         if !ws.isEmpty { d["messages"] = ws }
-        if let g = NetEx.grpc(self) { d["grpc"] = g }
-        if let k = NetEx.hv(rsH, "keep-alive") { d["keepAlive"] = k }
+        if let g = NtEx.grpc(self) { d["grpc"] = g }
+        if let k = NtEx.hv(rsH, "keep-alive") { d["keepAlive"] = k }
         if !cll.isEmpty { d["caller"] = cll }
         return d
     }
@@ -126,7 +126,7 @@ struct NEnt {
         if let r = rdf { e["_redirectedFrom"] = r }
         if !tls.isEmpty { e["_tls"] = tls }
         if !ws.isEmpty { e["_webSocketMessages"] = ws }
-        if let g = NetEx.grpc(self) { e["_grpc"] = g }
+        if let g = NtEx.grpc(self) { e["_grpc"] = g }
         if !cll.isEmpty { e["_caller"] = cll }
         if let er = error { e["_error"] = er }
         return e
@@ -177,21 +177,21 @@ final class NLog {
     func har(_ list: [NEnt]? = nil) -> [String: Any] {
         ["log": [
             "version": "1.2",
-            "creator": ["name": "Hexiar", "version": "1.0"],
+            "creator": ["name": "Hexiar", "version": "1.0.1"],
             "pages": [], "entries": (list ?? ents).map { $0.har() }
         ] as [String: Any]]
     }
     func exp(_ list: [NEnt]? = nil) -> [String: Any] {
         let l = list ?? ents
-        return ["requests": l.map { $0.dict() }, "byDomain": grp(l), "count": l.count, "connections": NetEx.cns(l), "diagnostics": NetIn.sh.diag()]
+        return ["requests": l.map { $0.dict() }, "byDomain": grp(l), "count": l.count, "connections": NtEx.cns(l), "diagnostics": NtIn.sh.diag()]
     }
     private func ntf() {
         DispatchQueue.main.async { NotificationCenter.default.post(name: .ntu, object: nil) }
     }
 }
 let kAsc = UnsafeRawPointer(bitPattern: 0x4858)!
-final class NetIn {
-    static let sh = NetIn()
+final class NtIn {
+    static let sh = NtIn()
     private var isIn = false
     private let lock = NSLock()
     private var _fr = false
@@ -215,10 +215,10 @@ final class NetIn {
             if cal.count > 400 { cal.removeAll() }
             cal[url] = st
             lock.unlock()
-            if DyRec.sh.isr {
+            if DyRc.sh.isr {
                 var d: [String: Any] = ["call": name, "url": url, "method": mth, "callStack": st]
                 for (k, v) in xtr { d[k] = v }
-                DyRec.sh.rec("api", d)
+                DyRc.sh.rec("api", d)
             }
         }
     }
@@ -240,12 +240,12 @@ final class NetIn {
     }
     func gpx() {
         guard prx else { return }
-        URLProtocol.registerClass(NProt.self)
+        URLProtocol.registerClass(NPrt.self)
         let c = URLSessionConfiguration.default
-        if !(c.protocolClasses ?? []).contains(where: { $0 == NProt.self }) {
+        if !(c.protocolClasses ?? []).contains(where: { $0 == NPrt.self }) {
             cnt("proxyMissing")
             log("proxy class missing from default configuration, reinjecting")
-            NetIn.inj(into: c)
+            NtIn.inj(into: c)
         }
     }
     static func mtr(_ m: URLSessionTaskMetrics) -> ([String: Any], [String: Any]) {
@@ -294,9 +294,9 @@ final class NetIn {
     func ini() {
         guard !isIn else { return }
         isIn = true
-        let ps = NetPs.sh
+        let ps = NtPs.sh
         if prx {
-            URLProtocol.registerClass(NProt.self)
+            URLProtocol.registerClass(NPrt.self)
             let cfg: AnyClass = URLSessionConfiguration.self
             Swzl.sw(cfg, NSSelectorFromString("defaultSessionConfiguration"), NSSelectorFromString("x_dsc"), cm: true)
             Swzl.sw(cfg, NSSelectorFromString("ephemeralSessionConfiguration"), NSSelectorFromString("x_esc"), cm: true)
@@ -309,7 +309,7 @@ final class NetIn {
                 let f = unsafeBitCast(o, to: CP.self)
                 let b: BP = { me, a in
                     var l = (a as? [AnyObject]) ?? []
-                    if !l.contains(where: { $0 === NProt.self }) { l.insert(NProt.self, at: 0) }
+                    if !l.contains(where: { $0 === NPrt.self }) { l.insert(NPrt.self, at: 0) }
                     f(me, sp, l as NSArray)
                 }
                 return b
@@ -327,7 +327,7 @@ final class NetIn {
             ps.hook(sc, n) { o in
                 let f = unsafeBitCast(o, to: C1.self)
                 let b: B1 = { me, a in
-                    NetIn.sh.api(n, a)
+                    NtIn.sh.api(n, a)
                     let t = f(me, s, a)
                     ps.mk(t, a)
                     return t
@@ -335,18 +335,18 @@ final class NetIn {
                 return b
             }
         }
-        func h2(_ n: String, handler: Bool, dl: Bool = false) {
+        func h2(_ n: String, hnd: Bool, dl: Bool = false) {
             let s = NSSelectorFromString(n)
             ps.hook(sc, n) { o in
                 let f = unsafeBitCast(o, to: C2.self)
                 let b: B2 = { me, a, x in
                     var e = [String: Any]()
-                    if handler {
+                    if hnd {
                         if let sg = hbsg(x) { e["blockSig"] = sg }
-                        if let iv = hbin(x), let l = RtIns.loc(iv) { e["blockImage"] = l.img; e["blockOffset"] = Ut.hex(l.off) }
+                        if let iv = hbin(x), let l = RtIn.loc(iv) { e["blockImage"] = l.img; e["blockOffset"] = Ut.hex(l.off) }
                     }
-                    NetIn.sh.api(n, a, xtr: e)
-                    if handler {
+                    NtIn.sh.api(n, a, xtr: e)
+                    if hnd {
                         let bx = Bx()
                         if let r = a as? NSURLRequest { bx.req = r as URLRequest } else if let u = a as? NSURL { bx.req = URLRequest(url: u as URL) }
                         let t = f(me, s, a, ps.wrap(x, bx, dl: dl) ?? x)
@@ -367,7 +367,7 @@ final class NetIn {
                 let b: B3 = { me, a, x, y in
                     var e = [String: Any]()
                     if let sg = hbsg(y) { e["blockSig"] = sg }
-                    NetIn.sh.api(n, a, xtr: e)
+                    NtIn.sh.api(n, a, xtr: e)
                     let bx = Bx()
                     if let r = a as? NSURLRequest { bx.req = r as URLRequest }
                     bx.up = x as? Data
@@ -384,12 +384,12 @@ final class NetIn {
         h1("downloadTaskWithURL:")
         h1("uploadTaskWithStreamedRequest:")
         h1("downloadTaskWithResumeData:")
-        h2("dataTaskWithRequest:completionHandler:", handler: true)
-        h2("dataTaskWithURL:completionHandler:", handler: true)
-        h2("downloadTaskWithRequest:completionHandler:", handler: true, dl: true)
-        h2("downloadTaskWithURL:completionHandler:", handler: true, dl: true)
-        h2("uploadTaskWithRequest:fromData:", handler: false)
-        h2("uploadTaskWithRequest:fromFile:", handler: false)
+        h2("dataTaskWithRequest:completionHandler:", hnd: true)
+        h2("dataTaskWithURL:completionHandler:", hnd: true)
+        h2("downloadTaskWithRequest:completionHandler:", hnd: true, dl: true)
+        h2("downloadTaskWithURL:completionHandler:", hnd: true, dl: true)
+        h2("uploadTaskWithRequest:fromData:", hnd: false)
+        h2("uploadTaskWithRequest:fromFile:", hnd: false)
         h3("uploadTaskWithRequest:fromData:completionHandler:")
         h3("uploadTaskWithRequest:fromFile:completionHandler:")
         typealias CR0 = @convention(c) (AnyObject, Selector) -> Void
@@ -399,7 +399,7 @@ final class NetIn {
             ps.hook(cn, "resume") { o in
                 let f = unsafeBitCast(o, to: CR0.self)
                 let b: BR0 = { me in
-                    NetPs.sh.res(me)
+                    NtPs.sh.res(me)
                     f(me, rs)
                 }
                 return b
@@ -411,13 +411,13 @@ final class NetIn {
                 let f = unsafeBitCast(o, to: C1.self)
                 let b: B1 = { me, a in
                     let t = f(me, s, a)
-                    NetIn.sh.api(n, a)
+                    NtIn.sh.api(n, a)
                     var url = "", hd = [String: String]()
                     if let r = a as? NSURLRequest { url = r.url?.absoluteString ?? ""; hd = r.allHTTPHeaderFields ?? [:] }
                     else if let u = a as? NSURL { url = u.absoluteString ?? "" }
-                    if let t = t, NetIn.sh.on {
+                    if let t = t, NtIn.sh.on {
                         let id = NLog.sh.add(url: url, mtd: "WS", hdr: hd, body: nil, kind: "ws",
-                                                 cll: NetIn.sh.cll(url))
+                                                 cll: NtIn.sh.cll(url))
                         objc_setAssociatedObject(t, kAsc, NSNumber(value: id), .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
                     }
                     return t
@@ -426,14 +426,14 @@ final class NetIn {
             }
         }
         wsh()
-        NetEx.ini()
+        NtEx.ini()
         typealias CQ = @convention(c) (AnyObject, Selector, NSObject, AnyObject?, AnyObject?) -> Void
         typealias BQ = @convention(block) (AnyObject, NSObject, AnyObject?, AnyObject?) -> Void
         let cs = NSSelectorFromString("sendAsynchronousRequest:queue:completionHandler:")
         ps.hook("NSURLConnection", "sendAsynchronousRequest:queue:completionHandler:", meta: true) { o in
             let f = unsafeBitCast(o, to: CQ.self)
             let b: BQ = { me, a, q, h in
-                NetIn.sh.api("NSURLConnection sendAsynchronousRequest", a)
+                NtIn.sh.api("NSURLConnection sendAsynchronousRequest", a)
                 let bx = Bx()
                 if let r = a as? NSURLRequest { bx.req = r as URLRequest }
                 f(me, cs, a, q, ps.wrap(h, bx, conn: true) ?? h)
@@ -447,7 +447,7 @@ final class NetIn {
             ps.hook("NSURLConnection", n, meta: meta) { o in
                 let f = unsafeBitCast(o, to: CC.self)
                 let b: BB = { me, a, x, y in
-                    NetIn.sh.api("NSURLConnection " + n, a)
+                    NtIn.sh.api("NSURLConnection " + n, a)
                     return f(me, s, a, x, y)
                 }
                 return b
@@ -459,7 +459,7 @@ final class NetIn {
         ps.hook(sc, "sessionWithConfiguration:delegate:delegateQueue:", meta: true) { o in
             let f = unsafeBitCast(o, to: CS5.self)
             let b: BS5 = { me, c, d, q in
-                if let d = d { NetPs.sh.del(d) }
+                if let d = d { NtPs.sh.del(d) }
                 return f(me, ss, c, d, q)
             }
             return b
@@ -476,7 +476,7 @@ final class NetIn {
         Swzl.hk(wc, ss) { o in
             let f = unsafeBitCast(o, to: CS.self)
             let b: BS = { me, m, h in
-                NetIn.sh.wsl(me, "send", m)
+                NtIn.sh.wsl(me, "send", m)
                 f(me, ss, m, h)
             }
             return b
@@ -488,7 +488,7 @@ final class NetIn {
             let f = unsafeBitCast(o, to: CR.self)
             let b: BR = { me, h in
                 let w: @convention(block) (AnyObject?, NSError?) -> Void = { m, e in
-                    if let m = m { NetIn.sh.wsl(me, "recv", m) }
+                    if let m = m { NtIn.sh.wsl(me, "recv", m) }
                     h(m, e)
                 }
                 f(me, rs, w)
@@ -518,12 +518,12 @@ final class NetIn {
                 e.fin = false
             }
         }
-        if DyRec.sh.isr { DyRec.sh.rec("websocket", d) }
+        if DyRc.sh.isr { DyRc.sh.rec("websocket", d) }
     }
     static func inj(into c: URLSessionConfiguration) {
         var p = c.protocolClasses ?? []
-        if !p.contains(where: { $0 == NProt.self }) {
-            p.insert(NProt.self, at: 0)
+        if !p.contains(where: { $0 == NPrt.self }) {
+            p.insert(NPrt.self, at: 0)
             c.protocolClasses = p
         }
     }
@@ -531,12 +531,12 @@ final class NetIn {
 extension URLSessionConfiguration {
     @objc(x_dsc) class func xd() -> URLSessionConfiguration {
         let c = xd()
-        NetIn.inj(into: c)
+        NtIn.inj(into: c)
         return c
     }
     @objc(x_esc) class func xe() -> URLSessionConfiguration {
         let c = xe()
-        NetIn.inj(into: c)
+        NtIn.inj(into: c)
         return c
     }
 }
@@ -544,13 +544,13 @@ extension URLSession {
     @objc(x_swc:delegate:delegateQueue:)
     class func xs(configuration: URLSessionConfiguration, delegate: URLSessionDelegate?, delegateQueue: OperationQueue?) -> URLSession {
         if configuration.identifier == nil, let copy = configuration.copy() as? URLSessionConfiguration {
-            NetIn.inj(into: copy)
+            NtIn.inj(into: copy)
             return xs(configuration: copy, delegate: delegate, delegateQueue: delegateQueue)
         }
         return xs(configuration: configuration, delegate: delegate, delegateQueue: delegateQueue)
     }
 }
-final class NProt: URLProtocol, URLSessionDataDelegate {
+final class NPrt: URLProtocol, URLSessionDataDelegate {
     private static let hKey = "Hexiar.handled"
     private static let rKey = "Hexiar.from"
     private var ses: URLSession?
@@ -562,7 +562,7 @@ final class NProt: URLProtocol, URLSessionDataDelegate {
     private var stt = Date()
     private var tls = [String: Any]()
     override class func canInit(with request: URLRequest) -> Bool {
-        guard NetIn.sh.prx, NetIn.sh.on else { return false }
+        guard NtIn.sh.prx, NtIn.sh.on else { return false }
         guard let scheme = request.url?.scheme?.lowercased(), scheme == "http" || scheme == "https" else { return false }
         return URLProtocol.property(forKey: hKey, in: request) == nil
     }
@@ -588,14 +588,14 @@ final class NProt: URLProtocol, URLSessionDataDelegate {
             client?.urlProtocol(self, didFailWithError: URLError(.badURL))
             return
         }
-        URLProtocol.setProperty(true, forKey: NProt.hKey, in: mr)
+        URLProtocol.setProperty(true, forKey: NPrt.hKey, in: mr)
         if let body = body { mr.httpBodyStream = nil; mr.httpBody = body }
         let u = request.url?.absoluteString ?? ""
-        let from = (URLProtocol.property(forKey: NProt.rKey, in: request) as? NSNumber)?.intValue
+        let from = (URLProtocol.property(forKey: NPrt.rKey, in: request) as? NSNumber)?.intValue
         eId = NLog.sh.add(
             url: u, mtd: request.httpMethod ?? "GET",
             hdr: request.allHTTPHeaderFields ?? [:], body: Ut.bstr(body),
-            from: from, cll: NetIn.sh.cll(u), rqSz: body?.count ?? 0)
+            from: from, cll: NtIn.sh.cll(u), rqSz: body?.count ?? 0)
         let cfg = URLSessionConfiguration.default
         cfg.protocolClasses = []
         cfg.timeoutIntervalForRequest = request.timeoutInterval
@@ -610,8 +610,8 @@ final class NProt: URLProtocol, URLSessionDataDelegate {
         tsk = nil
         ses = nil
     }
-    private func wrap(_ response: URLResponse?, error: Error?, loc: String? = nil) {
-        let http = response as? HTTPURLResponse
+    private func wrap(_ rsp: URLResponse?, error: Error?, loc: String? = nil) {
+        let http = rsp as? HTTPURLResponse
         let data = rcv
         let stt = self.stt
         let n = tot
@@ -627,11 +627,11 @@ final class NProt: URLProtocol, URLSessionDataDelegate {
                 e.rsH = h.allHeaderFields.reduce(into: [String: String]()) { $0["\($1.key)"] = "\($1.value)" }
             }
             e.rdTo = loc
-            e.mime = response?.mimeType
+            e.mime = rsp?.mimeType
             if let err = error { e.error = err.localizedDescription }
         }
-        if DyRec.sh.isr, let e = NLog.sh.ent(eId) {
-            DyRec.sh.rec("network", [
+        if DyRc.sh.isr, let e = NLog.sh.ent(eId) {
+            DyRc.sh.rec("network", [
                 "id": e.id, "correlationId": e.cid, "method": e.mtd, "url": e.url, "host": e.host,
                 "status": e.code ?? 0, "durationMs": Int((e.dur ?? 0) * 1000),
                 "ttfbMs": e.tm["ttfbMs"] ?? 0, "bytes": e.rsSz, "error": e.error ?? "",
@@ -660,12 +660,12 @@ final class NProt: URLProtocol, URLSessionDataDelegate {
             completionHandler(nil)
             return
         }
-        URLProtocol.setProperty(NSNumber(value: eId), forKey: NProt.rKey, in: mr)
+        URLProtocol.setProperty(NSNumber(value: eId), forKey: NPrt.rKey, in: mr)
         client?.urlProtocol(self, wasRedirectedTo: mr as URLRequest, redirectResponse: response)
         completionHandler(nil)
     }
     func urlSession(_ s: URLSession, task: URLSessionTask, didFinishCollecting m: URLSessionTaskMetrics) {
-        let (d, tl) = NetIn.mtr(m)
+        let (d, tl) = NtIn.mtr(m)
         if d.isEmpty { return }
         NLog.sh.upd(eId) { e in
             e.tm = d

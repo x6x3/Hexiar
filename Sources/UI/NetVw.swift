@@ -11,7 +11,7 @@ private final class NCel: GCel {
         sLbl.text = sub
     }
 }
-final class NetVC: Sub, UITableViewDataSource, UITableViewDelegate {
+final class NtVC: Sub, UITableViewDataSource, UITableViewDelegate {
     private let tbl = UITableView(frame: .zero, style: .plain)
     private let eml = UILabel()
     private var itms: [NEnt] = []
@@ -72,7 +72,7 @@ final class NetVC: Sub, UITableViewDataSource, UITableViewDelegate {
         let fmt = Cfg.sh.fmt
         let dmp = NLog.sh.exp()
         let cont = fmt == .json ? Rndr.js(dmp) : Rndr.txt(dmp)
-        if let u = FilMg.sh.save(pfx: "network", cont: cont, ext: fmt.ext) { FilMg.sh.shre(u) }
+        if let u = FlMg.sh.save(pfx: "network", cont: cont, ext: fmt.ext) { FlMg.sh.shre(u) }
     }
     func tableView(_ t: UITableView, numberOfRowsInSection s: Int) -> Int { itms.count }
     func tableView(_ t: UITableView, cellForRowAt ip: IndexPath) -> UITableViewCell {
@@ -83,6 +83,6 @@ final class NetVC: Sub, UITableViewDataSource, UITableViewDelegate {
         t.deselectRow(at: ip, animated: true)
         Hpt.tap()
         let e = itms[ip.row]
-        navigationController?.pushViewController(DmpVC(title: "\(e.mtd) \(e.code ?? 0)") { (e.detl(), nil) }, animated: true)
+        navigationController?.pushViewController(DpVC(ttl: "\(e.mtd) \(e.code ?? 0)") { (e.detl(), nil) }, animated: true)
     }
 }

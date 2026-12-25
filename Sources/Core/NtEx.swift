@@ -81,7 +81,7 @@ enum Pb {
         return ["undecodable": true, "hex": b.map { String(format: "%02x", $0) }.joined()]
     }
 }
-enum NetEx {
+enum NtEx {
     static func hv(_ h: [String: String], _ k: String) -> String? { h.first { $0.key.lowercased() == k }?.value }
     static func grpc(_ e: NEnt) -> [String: Any]? {
         let rc = (hv(e.rqH, "content-type") ?? "").lowercased(), sc = (hv(e.rsH, "content-type") ?? "").lowercased()
@@ -129,7 +129,7 @@ enum NetEx {
     }
     static func wsId(_ t: AnyObject, _ create: Bool) -> Int? {
         if let n = objc_getAssociatedObject(t, kAsc) as? NSNumber { return n.intValue }
-        guard create, NetIn.sh.on else { return nil }
+        guard create, NtIn.sh.on else { return nil }
         var url = ""
         if let u = hkvc(t, "url") as? URL { url = u.absoluteString } else if let u = hkvc(t, "url") as? NSString { url = u as String }
         let id = NLog.sh.add(url: url, mtd: "WS", hdr: [:], body: nil, kind: "ws", cll: [])
@@ -144,7 +144,7 @@ enum NetEx {
             e.ws.append(d)
             if e.ws.count > 2000 { e.ws.removeFirst() }
         }
-        if DyRec.sh.isr { DyRec.sh.rec("websocket", d) }
+        if DyRc.sh.isr { DyRc.sh.rec("websocket", d) }
     }
     static func ini() {
         if let wc: AnyClass = NSClassFromString("NSURLSessionWebSocketTask") {

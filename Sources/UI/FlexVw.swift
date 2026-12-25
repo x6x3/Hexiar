@@ -1,5 +1,5 @@
 import UIKit
-final class FlxOv: UIView {
+final class FxOv: UIView {
     var opk: (() -> Void)?
     private let lbl = UILabel()
     override init(frame: CGRect) {
@@ -25,6 +25,10 @@ final class FlxOv: UIView {
         Flex.sh.pick(convert(p, to: nil))
         Hpt.tap()
         if Flex.sh.sel != nil { opk?() }
+    }
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        setNeedsDisplay()
     }
     @objc private func upd() {
         isHidden = Flex.sh.sel == nil && !Flex.sh.on
@@ -76,7 +80,7 @@ private final class FNCl: GCel {
         contentView.backgroundColor = sel ? UIColor(red: 0.04, green: 0.52, blue: 1, alpha: 0.28) : .clear
     }
 }
-final class FlxVC: Sub, UITableViewDataSource, UITableViewDelegate {
+final class FxVC: Sub, UITableViewDataSource, UITableViewDelegate {
     private let tbl = UITableView(frame: .zero, style: .plain)
     private var nds: [FNod] = []
     override func viewDidLoad() {
@@ -142,10 +146,10 @@ final class FlxVC: Sub, UITableViewDataSource, UITableViewDelegate {
         Hpt.tap()
         let v = nds[ip.row].v
         Flex.sh.sel = v
-        navigationController?.pushViewController(FlxDt(v), animated: true)
+        navigationController?.pushViewController(FxDt(v), animated: true)
     }
 }
-final class FlxDt: Sub, UITableViewDataSource, UITableViewDelegate {
+final class FxDt: Sub, UITableViewDataSource, UITableViewDelegate {
     private var obj: UIView
     private let seg = UISegmentedControl(items: ["Info", "Props", "Ivars", "Meth"])
     private let tbl = UITableView(frame: .zero, style: .plain)
@@ -233,6 +237,6 @@ final class FlxDt: Sub, UITableViewDataSource, UITableViewDelegate {
             ok ? Hpt.suc() : Hpt.tap(.heavy)
             self.rfr()
         })
-        OvMgr.sh.prst(a, sourceView: nil)
+        OvMg.sh.prst(a, sourceView: nil)
     }
 }

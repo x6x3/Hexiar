@@ -1,7 +1,7 @@
 import UIKit
 import ObjectiveC
-final class DyRec {
-    static let sh = DyRec()
+final class DyRc {
+    static let sh = DyRc()
     private let lock = NSLock()
     private var evts: [[String: Any]] = []
     private var _rec = false
@@ -39,13 +39,13 @@ final class DyRec {
         guard _rec else { return }
         if evts.count >= mxe { drp += 1; return }
         let t = (ProcessInfo.processInfo.systemUptime - sUp)
-        evts.append(["t": (t * 1000).rounded() / 1000, "type": type, "cat": cat ?? DyRec.cats[type] ?? "other", "detail": dtl])
+        evts.append(["t": (t * 1000).rounded() / 1000, "type": type, "cat": cat ?? DyRc.cats[type] ?? "other", "detail": dtl])
     }
     func sRec() {
         guard !isr else { return }
         Trc.ini()
-        NetIn.sh.ini()
-        NetIn.sh.frc = true
+        NtIn.sh.ini()
+        NtIn.sh.frc = true
         lock.lock()
         evts.removeAll(); drp = 0
         sdt = Date()
@@ -55,7 +55,7 @@ final class DyRec {
         Hk.act = true
         lsn = nil; tks = 0; lTop = ""; lMem = 0; lThr = 0
         lCnt = Int(objc_getClassList(nil, 0))
-        itr = VwDmp.tree()
+        itr = VwDm.tree()
         let deep = Cfg.sh.deep
         bg.async { [weak self] in
             guard let self = self else { return }
@@ -63,14 +63,14 @@ final class DyRec {
             self.nms = hcnm() as? Set<String> ?? []
             var q = [String]()
             if deep {
-                for (p, _) in RtIns.scp() { q += hicl(p) as? [String] ?? [] }
+                for (p, _) in RtIn.scp() { q += hicl(p) as? [String] ?? [] }
             }
             self.qu = q
-            self.rec("hermes", HmIns.brf(), cat: "scan")
+            if Eng.sh.use("hermes") { self.rec("hermes", HmIn.brf(), cat: "scan") }
             self.rec("scanPlan", ["queued": q.count, "hookCap": Cfg.sh.hCap, "hooking": Cfg.sh.hook], cat: "scan")
         }
         rec("start", ["interval": Cfg.sh.ivl, "classes": lCnt,
-                         "images": Int(_dyld_image_count()), "app": RtIns.aInf(),
+                         "images": Int(_dyld_image_count()), "app": RtIn.aInf(),
                          "malloc": hmal(), "threads": hthr()])
         let t = DispatchSource.makeTimerSource(queue: .main)
         let iv = Cfg.sh.ivl
@@ -91,7 +91,7 @@ final class DyRec {
         evts.removeAll()
         lock.unlock()
         Hk.act = false
-        NetIn.sh.frc = false
+        NtIn.sh.frc = false
         NotificationCenter.default.post(name: .rcc, object: nil)
         let beg = sdt, tree = itr
         let end = Date()
@@ -127,26 +127,28 @@ final class DyRec {
                     "networkRequests": net.count,
                     "classesScanned": sc, "hooksInstalled": Hk.cnt
                 ] as [String: Any],
-                "app": RtIns.aInf(),
+                "engines": Eng.sh.eng(),
+                "app": RtIn.aInf(),
                 "initialViewHierarchy": tree,
                 "categories": cats,
                 "timeline": tml,
                 "events": evs,
                 "network": net,
                 "byDomain": NLog.sh.grp(nl),
-                "endViewHierarchy": VwDmp.tree(),
+                "endViewHierarchy": VwDm.tree(),
                 "endState": [
                     "classes": Int(objc_getClassList(nil, 0)),
-                    "images": RtIns.imgs(),
+                    "images": RtIn.imgs(),
                     "malloc": hmal(),
                     "threads": hthr()
                 ] as [String: Any]
             ]
+            for (k, v) in Eng.sh.live() where k != "engines" { dump[k] = v }
             dump["summary"] = ["events": evs.count, "network": net.count, "categories": cats.mapValues { $0["count"] ?? 0 }]
             let fmt = Cfg.sh.fmt
             let text = Rndr.rnd(dump, fmt: fmt)
-            let url = FilMg.sh.save(pfx: "recording", cont: text, ext: fmt.ext)
-            if !nl.isEmpty { FilMg.sh.save(pfx: "network", cont: Rndr.js(NLog.sh.har(nl)), ext: "har") }
+            let url = FlMg.sh.save(pfx: "recording", cont: text, ext: fmt.ext)
+            if !nl.isEmpty { FlMg.sh.save(pfx: "network", cont: Rndr.js(NLog.sh.har(nl)), ext: "har") }
             DispatchQueue.main.async { cpl(url, String(text.prefix(200_000))) }
         }
     }
@@ -164,7 +166,7 @@ final class DyRec {
                 let n = self.qu[self.cur]; self.cur += 1
                 guard let cls = objc_lookUpClass(n), hsfc(cls) else { continue }
                 autoreleasepool {
-                    var d = RtIns.dCl(cls)
+                    var d = RtIn.dCl(cls)
                     d["level"] = self.tks
                     self.rec("classScan", d)
                     if hook && hcin(cls) { Hk.ins(cls) }
@@ -176,7 +178,7 @@ final class DyRec {
     private func tick() {
         guard isr else { return }
         tks += 1
-        let snp = VwDmp.snf()
+        let snp = VwDm.snf()
         if let prev = lsn, prev != snp {
             var add = [String](), rmv = [String](), chg = [[String: String]]()
             for (k, v) in snp {
@@ -192,7 +194,7 @@ final class DyRec {
             ])
         }
         lsn = snp
-        if let vc = VwDmp.tvc() {
+        if let vc = VwDm.tvc() {
             let n = NSStringFromClass(type(of: vc))
             if n != lTop { lTop = n; rec("topViewController", ["class": n, "title": vc.title ?? "", "address": Ut.ptr(vc)]) }
         }
@@ -256,7 +258,7 @@ enum Hk {
         if !meta { d["self"] = Ut.ptr(me) }
         if !a.isEmpty { d["args"] = a.map { "\($0)".prefix(160).description } }
         if cn.n == 1 { d["stack"] = Thread.callStackSymbols.dropFirst(2).prefix(6).map { $0 } }
-        DyRec.sh.rec("method", d)
+        DyRc.sh.rec("method", d)
     }
     static func ins(_ cls: AnyClass) {
         for meta in [false, true] {
@@ -410,25 +412,25 @@ enum Trc {
             return b
         }
         _dyld_register_func_for_add_image { h, _ in
-            guard DyRec.sh.isr, let h = h else { return }
+            guard DyRc.sh.isr, let h = h else { return }
             var i = Dl_info()
             guard dladdr(h, &i) != 0, let p = i.dli_fname else { return }
-            DyRec.sh.rec("imageLoaded", ["path": String(cString: p), "base": Ut.hex(UInt(bitPattern: h))])
+            DyRc.sh.rec("imageLoaded", ["path": String(cString: p), "base": Ut.hex(UInt(bitPattern: h))])
         }
     }
-    static func lc(_ event: String, _ vc: UIViewController) {
-        guard DyRec.sh.isr else { return }
+    static func lc(_ evnt: String, _ vc: UIViewController) {
+        guard DyRc.sh.isr else { return }
         let n = NSStringFromClass(type(of: vc))
         if n.hasPrefix("Hexiar.") { return }
-        var d: [String: Any] = ["call": "-[\(n) \(event)]", "title": vc.title ?? "", "address": Ut.ptr(vc)]
+        var d: [String: Any] = ["call": "-[\(n) \(evnt)]", "title": vc.title ?? "", "address": Ut.ptr(vc)]
         if let p = vc.parent { d["parent"] = NSStringFromClass(type(of: p)) }
-        DyRec.sh.rec("method", d, cat: "lifecycle")
+        DyRc.sh.rec("method", d, cat: "lifecycle")
     }
     static func ev(_ e: UIEvent) {
-        guard DyRec.sh.isr else { return }
+        guard DyRc.sh.isr else { return }
         if e.type == .touches {
             for t in e.allTouches ?? [] {
-                if let w = t.window, w is OvWin { continue }
+                if let w = t.window, w is OvWn { continue }
                 let p = t.location(in: nil)
                 var d: [String: Any] = [
                     "phase": ["began", "moved", "stationary", "ended", "cancelled", "regionEntered", "regionMoved", "regionExited"][min(t.phase.rawValue, 7)],
@@ -437,25 +439,25 @@ enum Trc {
                 ]
                 if let v = t.view { d["view"] = NSStringFromClass(type(of: v)); d["viewAddr"] = Ut.ptr(v) }
                 if t.maximumPossibleForce > 0 { d["force"] = Double(t.force) }
-                DyRec.sh.rec("touch", d)
+                DyRc.sh.rec("touch", d)
             }
         } else {
-            DyRec.sh.rec("event", ["type": e.type.rawValue, "subtype": e.subtype.rawValue])
+            DyRc.sh.rec("event", ["type": e.type.rawValue, "subtype": e.subtype.rawValue])
         }
     }
     static func ctl(_ c: UIControl, _ a: Selector, _ t: AnyObject?) {
-        guard DyRec.sh.isr, !(c.window is OvWin) else { return }
+        guard DyRc.sh.isr, !(c.window is OvWn) else { return }
         var d: [String: Any] = [
             "class": NSStringFromClass(type(of: c)), "address": Ut.ptr(c),
             "action": NSStringFromSelector(a), "tag": c.tag, "state": Int(c.state.rawValue)
         ]
         if let t = t { d["target"] = NSStringFromClass(type(of: t)) }
-        if let s = VwDmp.txt(of: c), !s.isEmpty { d["text"] = String(s.prefix(100)) }
+        if let s = VwDm.txt(of: c), !s.isEmpty { d["text"] = String(s.prefix(100)) }
         if let id = c.accessibilityIdentifier { d["id"] = id }
-        DyRec.sh.rec("control", d)
+        DyRc.sh.rec("control", d)
     }
     static func gest(_ g: UIGestureRecognizer, _ s: Int) {
-        guard DyRec.sh.isr, !(g.view?.window is OvWin) else { return }
+        guard DyRc.sh.isr, !(g.view?.window is OvWn) else { return }
         var d: [String: Any] = [
             "class": NSStringFromClass(type(of: g)), "address": Ut.ptr(g),
             "state": ["possible", "began", "changed", "ended", "cancelled", "failed"][max(0, min(s, 5))],
@@ -466,10 +468,10 @@ enum Trc {
             let p = g.location(in: v)
             d["x"] = Double(p.x).rounded(); d["y"] = Double(p.y).rounded()
         }
-        DyRec.sh.rec("gesture", d)
+        DyRc.sh.rec("gesture", d)
     }
     static func note(_ name: String, _ obj: Any?, _ info: [AnyHashable: Any]?) {
-        guard DyRec.sh.isr, !name.hasPrefix("Hexiar.") else { return }
+        guard DyRc.sh.isr, !name.hasPrefix("Hexiar.") else { return }
         var d: [String: Any] = ["name": name]
         if let o = obj { d["object"] = String(describing: type(of: o)) }
         if let i = info, !i.isEmpty {
@@ -477,6 +479,6 @@ enum Trc {
             for (k, v) in i.prefix(20) { m["\(k)"] = String("\(v)".prefix(120)) }
             d["userInfo"] = m
         }
-        DyRec.sh.rec("notification", d)
+        DyRc.sh.rec("notification", d)
     }
 }

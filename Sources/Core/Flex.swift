@@ -19,7 +19,7 @@ final class Flex {
     var xp = Set<ObjectIdentifier>()
     private func post() { NotificationCenter.default.post(name: .fxc, object: nil) }
     func pick(_ p: CGPoint) {
-        let ws = VwDmp.wins().sorted { $0.windowLevel.rawValue > $1.windowLevel.rawValue }
+        let ws = VwDm.wins().sorted { $0.windowLevel.rawValue > $1.windowLevel.rawValue }
         for w in ws where !w.isHidden {
             if let v = w.hitTest(p, with: nil), v !== w {
                 ref = sel
@@ -36,7 +36,7 @@ final class Flex {
             out.append(FNod(v: v, dep: d, kid: !v.subviews.isEmpty, open: o))
             if o { v.subviews.forEach { walk($0, d + 1) } }
         }
-        VwDmp.wins().forEach { walk($0, 0) }
+        VwDm.wins().forEach { walk($0, 0) }
         return out
     }
     func rvl(_ v: UIView) {
@@ -62,7 +62,7 @@ final class Flex {
         o.append(FRow(t: "touch", s: v.isUserInteractionEnabled ? "true" : "false", key: "userInteractionEnabled", typ: "B"))
         o.append(FRow(t: "clip", s: v.clipsToBounds ? "true" : "false", key: "clipsToBounds", typ: "B"))
         o.append(FRow(t: "tag", s: "\(v.tag)", key: "tag", typ: "q"))
-        if let t = VwDmp.txt(of: v) { o.append(FRow(t: "text", s: t, key: v is UIButton ? nil : "text", typ: "@\"NSString\"")) }
+        if let t = VwDm.txt(of: v) { o.append(FRow(t: "text", s: t, key: v is UIButton ? nil : "text", typ: "@\"NSString\"")) }
         o.append(FRow(t: "radius", s: String(format: "%.1f", v.layer.cornerRadius)))
         o.append(FRow(t: "cons", s: "\(v.constraints.count)"))
         o.append(FRow(t: "subs", s: "\(v.subviews.count)"))

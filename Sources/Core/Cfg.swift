@@ -50,4 +50,20 @@ final class Cfg {
         get { let v = d.integer(forKey: k("hookCap")); return v > 0 ? v : 4000 }
         set { d.set(max(0, newValue), forKey: k("hookCap")) }
     }
+    var full: Bool {
+        get { d.bool(forKey: k("full")) }
+        set { d.set(newValue, forKey: k("full")) }
+    }
+    var jhk: Bool {
+        get { (d.object(forKey: k("jsHook")) as? Bool) ?? true }
+        set { d.set(newValue, forKey: k("jsHook")) }
+    }
+    var bRt: Bool {
+        get { (d.object(forKey: k("btnRight")) as? Bool) ?? true }
+        set { d.set(newValue, forKey: k("btnRight")) }
+    }
+    var bY: Double {
+        get { (d.object(forKey: k("btnY")) as? Double) ?? -1 }
+        set { d.set(newValue, forKey: k("btnY")) }
+    }
 }

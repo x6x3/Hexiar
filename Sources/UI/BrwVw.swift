@@ -30,7 +30,7 @@ private final class BCel: UITableViewCell {
     }
     required init?(coder: NSCoder) { fatalError() }
     func conf(_ i: BItm, path: Bool = false) {
-        ico.image = sym(FBrws.sh.sym(i), 16)
+        ico.image = sym(FBrw.sh.sym(i), 16)
         tLbl.text = i.name
         let sz = i.dir ? "" : ByteCountFormatter.string(fromByteCount: i.size, countStyle: .file) + "  "
         sLbl.text = path ? i.url.deletingLastPathComponent().path : sz + DateFormatter.localizedString(from: i.date, dateStyle: .short, timeStyle: .short)
@@ -48,16 +48,16 @@ class BAsk: Sub {
             let s = a.textFields?.first?.text ?? ""
             if !s.isEmpty { f(s) }
         })
-        OvMgr.sh.prst(a, sourceView: nil)
+        OvMg.sh.prst(a, sourceView: nil)
     }
     func msg(_ t: String, _ m: String?) {
         let a = UIAlertController(title: t, message: m, preferredStyle: .alert)
         a.overrideUserInterfaceStyle = .dark
         a.addAction(UIAlertAction(title: "OK", style: .default))
-        OvMgr.sh.prst(a, sourceView: nil)
+        OvMg.sh.prst(a, sourceView: nil)
     }
 }
-final class BrwVC: BAsk, UITableViewDataSource, UITableViewDelegate, UISearchBarDelegate, UIDocumentPickerDelegate {
+final class BrVC: BAsk, UITableViewDataSource, UITableViewDelegate, UISearchBarDelegate, UIDocumentPickerDelegate {
     private let dir: URL?
     private let tbl = UITableView(frame: .zero, style: .plain)
     private let sbr = UISearchBar()
@@ -124,7 +124,7 @@ final class BrwVC: BAsk, UITableViewDataSource, UITableViewDelegate, UISearchBar
     }
     private func rld() {
         guard !srch else { return }
-        if let d = dir { itms = FBrws.sh.list(d) } else { itms = [] }
+        if let d = dir { itms = FBrw.sh.list(d) } else { itms = [] }
         emp.text = dir == nil ? "" : "Empty folder"
         emp.isHidden = dir == nil || !itms.isEmpty
         tbl.reloadData()
@@ -132,19 +132,19 @@ final class BrwVC: BAsk, UITableViewDataSource, UITableViewDelegate, UISearchBar
     private func mkf(_ d: Bool) {
         guard let dir = dir else { return }
         ask(d ? "New Folder" : "New File", d ? "folder" : "file.txt", "Create") { [weak self] n in
-            if FBrws.sh.mk(dir, n, dir: d) { Hpt.suc() } else { self?.msg("Failed", "Could not create \(n).") }
+            if FBrw.sh.mk(dir, n, dir: d) { Hpt.suc() } else { self?.msg("Failed", "Could not create \(n).") }
             self?.rld()
         }
     }
     private func imp() {
         let p = UIDocumentPickerViewController(forOpeningContentTypes: [.item], asCopy: true)
         p.delegate = self
-        OvMgr.sh.prst(p, sourceView: nil)
+        OvMg.sh.prst(p, sourceView: nil)
     }
     func documentPicker(_ c: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
         guard let d = dir else { return }
         var ok = 0
-        for u in urls where FBrws.sh.imp(u, d) { ok += 1 }
+        for u in urls where FBrw.sh.imp(u, d) { ok += 1 }
         ok > 0 ? Hpt.suc() : Hpt.tap(.heavy)
         rld()
     }
@@ -155,7 +155,7 @@ final class BrwVC: BAsk, UITableViewDataSource, UITableViewDelegate, UISearchBar
         guard let d = dir, !q.isEmpty else { srch = false; rld(); return }
         srch = true
         DispatchQueue.global(qos: .userInitiated).async {
-            let r = FBrws.sh.find(d, q)
+            let r = FBrw.sh.find(d, q)
             DispatchQueue.main.async {
                 guard id == self.qry else { return }
                 self.itms = r
@@ -171,16 +171,16 @@ final class BrwVC: BAsk, UITableViewDataSource, UITableViewDelegate, UISearchBar
         a.overrideUserInterfaceStyle = .dark
         a.addAction(UIAlertAction(title: "Cancel", style: .cancel))
         a.addAction(UIAlertAction(title: "Delete", style: .destructive) { [weak self] _ in
-            if FBrws.sh.del(i.url) { Hpt.suc() } else { self?.msg("Failed", "Could not delete \(i.name).") }
+            if FBrw.sh.del(i.url) { Hpt.suc() } else { self?.msg("Failed", "Could not delete \(i.name).") }
             if self?.srch == true { self?.itms.removeAll { $0.url == i.url }; self?.tbl.reloadData() } else { self?.rld() }
         })
-        OvMgr.sh.prst(a, sourceView: nil)
+        OvMg.sh.prst(a, sourceView: nil)
     }
-    func tableView(_ t: UITableView, numberOfRowsInSection s: Int) -> Int { dir == nil ? FBrws.sh.rts().count : itms.count }
+    func tableView(_ t: UITableView, numberOfRowsInSection s: Int) -> Int { dir == nil ? FBrw.sh.rts().count : itms.count }
     func tableView(_ t: UITableView, cellForRowAt ip: IndexPath) -> UITableViewCell {
         let c = t.dequeueReusableCell(withIdentifier: "c", for: ip) as! BCel
         if dir == nil {
-            let r = FBrws.sh.rts()[ip.row]
+            let r = FBrw.sh.rts()[ip.row]
             c.ico.image = sym(r.1, 16)
             c.tLbl.text = r.0
             c.sLbl.text = r.2.path
@@ -195,9 +195,9 @@ final class BrwVC: BAsk, UITableViewDataSource, UITableViewDelegate, UISearchBar
         t.deselectRow(at: ip, animated: true)
         Hpt.tap()
         sbr.resignFirstResponder()
-        if dir == nil { navigationController?.pushViewController(BrwVC(FBrws.sh.rts()[ip.row].2), animated: true); return }
+        if dir == nil { navigationController?.pushViewController(BrVC(FBrw.sh.rts()[ip.row].2), animated: true); return }
         let i = itms[ip.row]
-        navigationController?.pushViewController(i.dir ? BrwVC(i.url) : PrvVC(i.url), animated: true)
+        navigationController?.pushViewController(i.dir ? BrVC(i.url) : PrVC(i.url), animated: true)
     }
     func tableView(_ t: UITableView, trailingSwipeActionsConfigurationForRowAt ip: IndexPath) -> UISwipeActionsConfiguration? {
         guard dir != nil else { return nil }
@@ -211,21 +211,21 @@ final class BrwVC: BAsk, UITableViewDataSource, UITableViewDelegate, UISearchBar
         let i = itms[ip.row]
         return UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { _ in
             UIMenu(children: [
-                UIAction(title: "Info", image: UIImage(systemName: "info.circle")) { [weak self] _ in self?.msg(i.name, FBrws.sh.info(i.url)) },
+                UIAction(title: "Info", image: UIImage(systemName: "info.circle")) { [weak self] _ in self?.msg(i.name, FBrw.sh.info(i.url)) },
                 UIAction(title: "Rename", image: UIImage(systemName: "pencil")) { [weak self] _ in
                     self?.ask("Rename", i.name, "Rename") { n in
-                        if !FBrws.sh.mv(i.url, n) { self?.msg("Failed", "Could not rename.") }
+                        if !FBrw.sh.mv(i.url, n) { self?.msg("Failed", "Could not rename.") }
                         self?.rld()
                     }
                 },
-                UIAction(title: "Share", image: UIImage(systemName: "square.and.arrow.up")) { _ in FilMg.sh.shre(i.url, from: t.cellForRow(at: ip)) },
+                UIAction(title: "Share", image: UIImage(systemName: "square.and.arrow.up")) { _ in FlMg.sh.shre(i.url, from: t.cellForRow(at: ip)) },
                 UIAction(title: "Copy Path", image: UIImage(systemName: "doc.on.doc")) { _ in UIPasteboard.general.string = i.url.path },
                 UIAction(title: "Delete", image: UIImage(systemName: "trash"), attributes: .destructive) { [weak self] _ in self?.rem(i) }
             ])
         }
     }
 }
-final class PrvVC: BAsk, UIScrollViewDelegate {
+final class PrVC: BAsk, UIScrollViewDelegate {
     private let url: URL
     private let tv = UITextView()
     private let scr = UIScrollView()
@@ -276,7 +276,7 @@ final class PrvVC: BAsk, UIScrollViewDelegate {
     private func load(_ e: Bool) {
         let u = url
         DispatchQueue.global(qos: .userInitiated).async {
-            let p = FBrws.sh.prev(u, edit: e)
+            let p = FBrw.sh.prev(u, edit: e)
             DispatchQueue.main.async {
                 switch p {
                 case .img(let i): self.iv.image = i; self.scr.isHidden = false; self.tv.isHidden = true
@@ -288,7 +288,7 @@ final class PrvVC: BAsk, UIScrollViewDelegate {
     }
     private func bar() {
         var it = [UIBarButtonItem(image: sym("square.and.arrow.up"), style: .plain, target: self, action: #selector(shr))]
-        if FBrws.sh.edt(url) {
+        if FBrw.sh.edt(url) {
             it.append(edit
                 ? UIBarButtonItem(image: sym("checkmark"), style: .plain, target: self, action: #selector(sav))
                 : UIBarButtonItem(image: sym("pencil"), style: .plain, target: self, action: #selector(edt)))
@@ -296,8 +296,8 @@ final class PrvVC: BAsk, UIScrollViewDelegate {
         it.append(UIBarButtonItem(image: sym("info.circle"), style: .plain, target: self, action: #selector(inf)))
         navigationItem.rightBarButtonItems = it
     }
-    @objc private func shr() { Hpt.tap(); FilMg.sh.shre(url) }
-    @objc private func inf() { Hpt.tap(); msg(url.lastPathComponent, FBrws.sh.info(url)) }
+    @objc private func shr() { Hpt.tap(); FlMg.sh.shre(url) }
+    @objc private func inf() { Hpt.tap(); msg(url.lastPathComponent, FBrw.sh.info(url)) }
     @objc private func edt() {
         Hpt.tap()
         edit = true
@@ -307,7 +307,7 @@ final class PrvVC: BAsk, UIScrollViewDelegate {
     }
     @objc private func sav() {
         view.endEditing(true)
-        if FBrws.sh.wrt(url, tv.text) {
+        if FBrw.sh.wrt(url, tv.text) {
             Hpt.suc()
             edit = false
             tv.isEditable = false

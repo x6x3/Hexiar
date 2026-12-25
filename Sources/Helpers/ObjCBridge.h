@@ -1,5 +1,5 @@
-#ifndef ObjCBridge_h
-#define ObjCBridge_h
+#ifndef OCB_
+#define OCB_
 #import <objc/runtime.h>
 #import <objc/message.h>
 #import <dlfcn.h>
@@ -105,25 +105,25 @@ static inline NSArray * _Nonnull hpmt(Protocol * _Nonnull p, BOOL req, BOOL inst
 static inline NSDictionary * _Nonnull hpin(Protocol * _Nonnull p) {
     NSMutableDictionary *d = [NSMutableDictionary dictionary];
     d[@"name"] = @(protocol_getName(p));
-    NSMutableArray *adopt = [NSMutableArray array];
+    NSMutableArray *adpt = [NSMutableArray array];
     unsigned int n = 0;
     Protocol * __unsafe_unretained *l = protocol_copyProtocolList(p, &n);
-    for (unsigned int i = 0; i < n; i++) [adopt addObject:@(protocol_getName(l[i]))];
+    for (unsigned int i = 0; i < n; i++) [adpt addObject:@(protocol_getName(l[i]))];
     if (l) free(l);
-    d[@"adopts"] = adopt;
+    d[@"adopts"] = adpt;
     d[@"reqInst"] = hpmt(p, YES, YES);
     d[@"reqClass"] = hpmt(p, YES, NO);
     d[@"optInst"] = hpmt(p, NO, YES);
     d[@"optClass"] = hpmt(p, NO, NO);
-    NSMutableArray *props = [NSMutableArray array];
+    NSMutableArray *prps = [NSMutableArray array];
     unsigned int pn = 0;
     objc_property_t *pl = protocol_copyPropertyList(p, &pn);
     for (unsigned int i = 0; i < pn; i++) {
         const char *a = property_getAttributes(pl[i]);
-        [props addObject:@{@"name": @(property_getName(pl[i])), @"attributes": a ? @(a) : @""}];
+        [prps addObject:@{@"name": @(property_getName(pl[i])), @"attributes": a ? @(a) : @""}];
     }
     if (pl) free(pl);
-    d[@"properties"] = props;
+    d[@"properties"] = prps;
     return d;
 }
 static inline NSArray * _Nonnull hicl(const char * _Nonnull path) {
@@ -139,11 +139,11 @@ static inline NSArray * _Nonnull hicl(const char * _Nonnull path) {
 }
 static inline NSSet * _Nonnull hcnm(void) {
     NSMutableSet *out = [NSMutableSet set];
-    int total = objc_getClassList(NULL, 0);
-    if (total <= 0) return out;
-    Class *buf = (Class *)malloc(sizeof(Class) * total);
+    int tot = objc_getClassList(NULL, 0);
+    if (tot <= 0) return out;
+    Class *buf = (Class *)malloc(sizeof(Class) * tot);
     if (!buf) return out;
-    int cnt = MIN(objc_getClassList(buf, total), total);
+    int cnt = MIN(objc_getClassList(buf, tot), tot);
     for (int i = 0; i < cnt; i++) {
         const char *n = class_getName(buf[i]);
         NSString *s = n ? [NSString stringWithUTF8String:n] : nil;
@@ -178,7 +178,7 @@ static inline NSDictionary * _Nonnull hiin(uint32_t idx) {
     d[@"ncmds"] = @(h->ncmds);
     return d;
 }
-static inline NSArray * _Nonnull hsel(uint32_t idx, uint32_t limit) {
+static inline NSArray * _Nonnull hsel(uint32_t idx, uint32_t lim) {
     NSMutableArray *out = [NSMutableArray array];
     const struct mach_header_64 *h = (const struct mach_header_64 *)_dyld_get_image_header(idx);
     if (!h) return out;
@@ -189,15 +189,15 @@ static inline NSArray * _Nonnull hsel(uint32_t idx, uint32_t limit) {
         if (!data || !sz) continue;
         const char **refs = (const char **)data;
         unsigned long n = sz / sizeof(char *);
-        for (unsigned long i = 0; i < n && out.count < limit; i++) {
+        for (unsigned long i = 0; i < n && out.count < lim; i++) {
             if (refs[i]) [out addObject:@(refs[i])];
         }
         break;
     }
     return out;
 }
-struct hbd { unsigned long reserved; unsigned long size; };
-struct hbk { void *isa; int flags; int reserved; void *invoke; struct hbd *desc; };
+struct hbd { unsigned long rsv; unsigned long size; };
+struct hbk { void *isa; int flg; int rsv; void *inv; struct hbd *desc; };
 static inline BOOL hisb(id _Nullable o) {
     static Class bc; if (!bc) bc = NSClassFromString(@"NSBlock");
     return o && bc && [o isKindOfClass:bc];
@@ -205,15 +205,15 @@ static inline BOOL hisb(id _Nullable o) {
 static inline NSString * _Nullable hbsg(id _Nullable b) {
     if (!hisb(b)) return nil;
     struct hbk *blk = (__bridge struct hbk *)b;
-    if (!(blk->flags & (1 << 30))) return nil;
+    if (!(blk->flg & (1 << 30))) return nil;
     uint8_t *p = (uint8_t *)blk->desc + sizeof(struct hbd);
-    if (blk->flags & (1 << 25)) p += 2 * sizeof(void *);
+    if (blk->flg & (1 << 25)) p += 2 * sizeof(void *);
     const char *sig = *(const char **)p;
     return sig ? @(sig) : nil;
 }
 static inline const void * _Nullable hbin(id _Nullable b) {
     if (!hisb(b)) return NULL;
-    return ((__bridge struct hbk *)b)->invoke;
+    return ((__bridge struct hbk *)b)->inv;
 }
 static inline NSArray * _Nonnull hthr(void) {
     NSMutableArray *out = [NSMutableArray array];
@@ -287,11 +287,11 @@ static inline NSString * _Nullable hdem(const char * _Nullable n) {
     free(r);
     return o;
 }
-static inline NSArray * _Nonnull hsym(uint32_t idx, uint32_t limit) {
+static inline NSArray * _Nonnull hsym(uint32_t idx, uint32_t lim) {
     NSMutableArray *out = [NSMutableArray array];
     const struct mach_header_64 *h = (const struct mach_header_64 *)_dyld_get_image_header(idx);
     if (!h || h->magic != MH_MAGIC_64) return out;
-    intptr_t slide = _dyld_get_image_vmaddr_slide(idx);
+    intptr_t sld = _dyld_get_image_vmaddr_slide(idx);
     uint64_t tvm = 0, lvm = 0, lfo = 0;
     const struct symtab_command *st = NULL;
     const uint8_t *p = (const uint8_t *)(h + 1);
@@ -307,10 +307,10 @@ static inline NSArray * _Nonnull hsym(uint32_t idx, uint32_t limit) {
         p += lc->cmdsize;
     }
     if (!st || !lvm || !st->nsyms) return out;
-    uint8_t *lb = (uint8_t *)(lvm + slide) - lfo;
+    uint8_t *lb = (uint8_t *)(lvm + sld) - lfo;
     const struct nlist_64 *nl = (const struct nlist_64 *)(lb + st->symoff);
     const char *str = (const char *)(lb + st->stroff);
-    for (uint32_t i = 0; i < st->nsyms && out.count < limit; i++) {
+    for (uint32_t i = 0; i < st->nsyms && out.count < lim; i++) {
         if (nl[i].n_type & N_STAB) continue;
         if ((nl[i].n_type & N_TYPE) != N_SECT) continue;
         if (nl[i].n_un.n_strx >= st->strsize) continue;
@@ -355,13 +355,13 @@ static inline const void * _Nullable hrlp(const void * _Nonnull base, BOOL ind) 
     }
     return (const void *)t;
 }
-static inline NSString * _Nullable hctx(const void * _Nullable d, int depth) {
-    if (!d || depth > 6) return nil;
+static inline NSString * _Nullable hctx(const void * _Nullable d, int dpth) {
+    if (!d || dpth > 6) return nil;
     uint32_t fl;
     if (!hrd(d, &fl, 4)) return nil;
     unsigned k = fl & 0x1f;
     const void *par = hrlp((const char *)d + 4, YES);
-    NSString *pn = hctx(par, depth + 1);
+    NSString *pn = hctx(par, dpth + 1);
     if (k == 0 || k == 3 || k == 16 || k == 17 || k == 18) {
         NSString *n = hrds(hrlp((const char *)d + 8, NO), 256);
         if (!n.length) return pn;
@@ -402,10 +402,12 @@ static inline NSDictionary * _Nonnull hswf(uint32_t idx, uint32_t cap) {
     if (!h || h->magic != MH_MAGIC_64) return r;
     unsigned long sz = 0;
     uint8_t *t = getsectiondata(h, "__TEXT", "__swift5_types", &sz);
-    NSMutableArray *types = [NSMutableArray array];
+    NSMutableArray *typs = [NSMutableArray array];
+    unsigned long tsz = 0;
+    uintptr_t tbs = (uintptr_t)getsegmentdata(h, "__TEXT", &tsz);
     if (t && sz) {
         const int32_t *e = (const int32_t *)t;
-        for (unsigned long i = 0; i < sz / 4 && types.count < cap; i++) {
+        for (unsigned long i = 0; i < sz / 4 && typs.count < cap; i++) {
             if (!e[i]) continue;
             const char *d = (const char *)&e[i] + e[i];
             uint32_t fl;
@@ -435,26 +437,69 @@ static inline NSDictionary * _Nonnull hswf(uint32_t idx, uint32_t cap) {
                     o[@"fields"] = fs;
                 }
             }
-            [types addObject:o];
+            if (k == 16) {
+                uint32_t cd[11];
+                if (hrd(d, cd, sizeof(cd))) {
+                    BOOL gen = (cd[0] & 0x80) != 0;
+                    uint32_t ks = cd[0] >> 16;
+                    o[@"flags"] = [NSString stringWithFormat:@"0x%x", cd[0]];
+                    o[@"generic"] = @(gen);
+                    o[@"fieldCount"] = @(cd[9]);
+                    o[@"actor"] = @((ks & 0x80) != 0);
+                    if (cd[5]) {
+                        const void *sp = hrlp(d + 20, NO);
+                        NSString *sn = sp ? hsty(sp) : nil;
+                        if ([sn hasPrefix:@"<"] && [sn hasSuffix:@">"]) sn = [sn substringWithRange:NSMakeRange(1, sn.length - 2)];
+                        if (sn.length) o[@"superclass"] = sn;
+                    }
+                    unsigned mi = ks & 3;
+                    if ((ks & 0x8000) && !gen && !(ks & 0x2000) && mi <= 1 && tsz) {
+                        const char *vp = d + 44 + (mi == 1 ? 12 : 0);
+                        uint32_t vh[2];
+                        if (hrd(vp, vh, 8) && vh[1] > 0 && vh[1] <= 2048) {
+                            NSMutableArray *vt = [NSMutableArray array];
+                            BOOL ok = YES;
+                            for (uint32_t q = 0; q < vh[1] && ok; q++) {
+                                const char *ep = vp + 8 + q * 8;
+                                uint32_t ef; int32_t ei;
+                                if (!hrd(ep, &ef, 4) || !hrd(ep + 4, &ei, 4)) { ok = NO; break; }
+                                if (!ei) continue;
+                                uintptr_t tg = (uintptr_t)(ep + 4) + (intptr_t)ei;
+                                if (tg < tbs || tg >= tbs + tsz) { ok = NO; break; }
+                                static const char *kn[] = {"method", "init", "getter", "setter", "modify", "read"};
+                                unsigned kd = ef & 0xf;
+                                NSMutableDictionary *me = [NSMutableDictionary dictionaryWithObjectsAndKeys:
+                                    (id)(kd < 6 ? @(kn[kd]) : @(kd)), @"kind", @((ef & 0x10) != 0), @"instance",
+                                    [NSString stringWithFormat:@"0x%lx", (unsigned long)(tg - (uintptr_t)h)], @"off", nil];
+                                Dl_info di;
+                                if (dladdr((void *)tg, &di) && di.dli_sname && (uintptr_t)di.dli_saddr == tg) me[@"symbol"] = @(di.dli_sname);
+                                [vt addObject:me];
+                            }
+                            if (ok && vt.count) o[@"vtable"] = vt;
+                        }
+                    }
+                }
+            }
+            [typs addObject:o];
         }
     }
-    r[@"types"] = types;
-    NSMutableArray *protos = [NSMutableArray array];
+    r[@"types"] = typs;
+    NSMutableArray *prts = [NSMutableArray array];
     t = getsectiondata(h, "__TEXT", "__swift5_protos", &sz);
     if (t && sz) {
         const int32_t *e = (const int32_t *)t;
-        for (unsigned long i = 0; i < sz / 4 && protos.count < cap; i++) {
+        for (unsigned long i = 0; i < sz / 4 && prts.count < cap; i++) {
             if (!e[i]) continue;
             NSString *n = hctx((const char *)&e[i] + e[i], 0);
-            if (n) [protos addObject:n];
+            if (n) [prts addObject:n];
         }
     }
-    r[@"protocols"] = protos;
-    NSMutableArray *confs = [NSMutableArray array];
+    r[@"protocols"] = prts;
+    NSMutableArray *cnfs = [NSMutableArray array];
     t = getsectiondata(h, "__TEXT", "__swift5_proto", &sz);
     if (t && sz) {
         const int32_t *e = (const int32_t *)t;
-        for (unsigned long i = 0; i < sz / 4 && confs.count < cap * 2; i++) {
+        for (unsigned long i = 0; i < sz / 4 && cnfs.count < cap * 2; i++) {
             if (!e[i]) continue;
             const char *d = (const char *)&e[i] + e[i];
             const void *pd = hrlp(d, YES);
@@ -468,17 +513,17 @@ static inline NSDictionary * _Nonnull hswf(uint32_t idx, uint32_t cap) {
             const void *tr = hrlp(d + 4, tk == 1 || tk == 3);
             if (tk == 0 || tk == 1) tn = hctx(tr, 0);
             else if (tk == 2) tn = hrds(tr, 256);
-            if (pn) [confs addObject:@{@"type": tn ?: @"?", @"protocol": pn, @"retroactive": @((fl & (1 << 6)) != 0)}];
+            if (pn) [cnfs addObject:@{@"type": tn ?: @"?", @"protocol": pn, @"retroactive": @((fl & (1 << 6)) != 0)}];
         }
     }
-    r[@"conformances"] = confs;
+    r[@"conformances"] = cnfs;
     return r;
 }
-static inline NSArray * _Nonnull himp(uint32_t idx, uint32_t limit) {
+static inline NSArray * _Nonnull himp(uint32_t idx, uint32_t lim) {
     NSMutableArray *out = [NSMutableArray array];
     const struct mach_header_64 *h = (const struct mach_header_64 *)_dyld_get_image_header(idx);
     if (!h || h->magic != MH_MAGIC_64) return out;
-    intptr_t slide = _dyld_get_image_vmaddr_slide(idx);
+    intptr_t sld = _dyld_get_image_vmaddr_slide(idx);
     uint64_t lvm = 0, lfo = 0;
     const struct symtab_command *st = NULL;
     const uint8_t *p = (const uint8_t *)(h + 1);
@@ -491,10 +536,10 @@ static inline NSArray * _Nonnull himp(uint32_t idx, uint32_t limit) {
         p += lc->cmdsize;
     }
     if (!st || !lvm || !st->nsyms) return out;
-    uint8_t *lb = (uint8_t *)(lvm + slide) - lfo;
+    uint8_t *lb = (uint8_t *)(lvm + sld) - lfo;
     const struct nlist_64 *nl = (const struct nlist_64 *)(lb + st->symoff);
     const char *str = (const char *)(lb + st->stroff);
-    for (uint32_t i = 0; i < st->nsyms && out.count < limit; i++) {
+    for (uint32_t i = 0; i < st->nsyms && out.count < lim; i++) {
         if (nl[i].n_type & N_STAB) continue;
         if ((nl[i].n_type & N_TYPE) != N_UNDF || !(nl[i].n_type & N_EXT)) continue;
         if (nl[i].n_un.n_strx >= st->strsize) continue;
@@ -503,15 +548,15 @@ static inline NSArray * _Nonnull himp(uint32_t idx, uint32_t limit) {
     }
     return out;
 }
-static inline NSDictionary * _Nonnull hscn(uint32_t idx, NSArray * _Nonnull needles) {
+static inline NSDictionary * _Nonnull hscn(uint32_t idx, NSArray * _Nonnull ndls) {
     NSMutableDictionary *out = [NSMutableDictionary dictionary];
     const struct mach_header_64 *h = (const struct mach_header_64 *)_dyld_get_image_header(idx);
     if (!h || h->magic != MH_MAGIC_64) return out;
     const char *secs[][2] = {{"__TEXT", "__cstring"}, {"__TEXT", "__objc_methname"}, {"__TEXT", "__objc_classname"}, {"__TEXT", "__swift5_reflstr"}};
-    NSUInteger nn = needles.count;
+    NSUInteger nn = ndls.count;
     unsigned long seen = 0;
     const char **nd = (const char **)calloc(nn, sizeof(char *));
-    for (NSUInteger i = 0; i < nn; i++) nd[i] = [needles[i] UTF8String];
+    for (NSUInteger i = 0; i < nn; i++) nd[i] = [ndls[i] UTF8String];
     for (int s = 0; s < (int)(sizeof(secs) / sizeof(secs[0])); s++) {
         unsigned long sz = 0;
         const char *d = (const char *)getsectiondata(h, secs[s][0], secs[s][1], &sz);
@@ -524,8 +569,8 @@ static inline NSDictionary * _Nonnull hscn(uint32_t idx, NSArray * _Nonnull need
                 for (NSUInteger i = 0; i < nn; i++) {
                     if (!nd[i]) continue;
                     if (l < 4096 && strcasestr(d, nd[i])) {
-                        NSMutableDictionary *m = out[needles[i]];
-                        if (!m) { m = [NSMutableDictionary dictionaryWithDictionary:@{@"count": @0, @"samples": [NSMutableArray array]}]; out[needles[i]] = m; }
+                        NSMutableDictionary *m = out[ndls[i]];
+                        if (!m) { m = [NSMutableDictionary dictionaryWithDictionary:@{@"count": @0, @"samples": [NSMutableArray array]}]; out[ndls[i]] = m; }
                         m[@"count"] = @([m[@"count"] intValue] + 1);
                         NSMutableArray *sm = m[@"samples"];
                         if (sm.count < 3) { NSString *x = [[NSString alloc] initWithBytes:d length:MIN(l, 160) encoding:NSUTF8StringEncoding]; if (x) [sm addObject:x]; }
@@ -542,7 +587,7 @@ static inline NSDictionary * _Nonnull himx(uint32_t idx) {
     NSMutableDictionary *d = [NSMutableDictionary dictionary];
     const struct mach_header_64 *h = (const struct mach_header_64 *)_dyld_get_image_header(idx);
     if (!h || h->magic != MH_MAGIC_64) return d;
-    intptr_t slide = _dyld_get_image_vmaddr_slide(idx);
+    intptr_t sld = _dyld_get_image_vmaddr_slide(idx);
     d[@"flags"] = @(h->flags);
     d[@"pie"] = @((h->flags & MH_PIE) != 0);
     NSMutableArray *segs = [NSMutableArray array], *deps = [NSMutableArray array], *rp = [NSMutableArray array];
@@ -559,7 +604,7 @@ static inline NSDictionary * _Nonnull himx(uint32_t idx) {
             [pr appendString:(sg->initprot & VM_PROT_READ) ? @"r" : @"-"];
             [pr appendString:(sg->initprot & VM_PROT_WRITE) ? @"w" : @"-"];
             [pr appendString:(sg->initprot & VM_PROT_EXECUTE) ? @"x" : @"-"];
-            [segs addObject:@{@"name": @(nm), @"addr": [NSString stringWithFormat:@"0x%llx", sg->vmaddr + slide], @"size": @(sg->vmsize), @"prot": pr, @"fileoff": @(sg->fileoff), @"filesize": @(sg->filesize)}];
+            [segs addObject:@{@"name": @(nm), @"addr": [NSString stringWithFormat:@"0x%llx", sg->vmaddr + sld], @"size": @(sg->vmsize), @"prot": pr, @"fileoff": @(sg->fileoff), @"filesize": @(sg->filesize)}];
             if (strcmp(nm, "__LINKEDIT") == 0) { lvm = sg->vmaddr; lfo = sg->fileoff; }
             break; }
         case LC_LOAD_DYLIB: case LC_LOAD_WEAK_DYLIB: case LC_REEXPORT_DYLIB: case LC_LAZY_LOAD_DYLIB: {
@@ -576,7 +621,7 @@ static inline NSDictionary * _Nonnull himx(uint32_t idx) {
     d[@"segments"] = segs; d[@"dependencies"] = deps; d[@"rpaths"] = rp;
     d[@"hasSignature"] = @(css > 0);
     if (css > 12 && lvm) {
-        const uint8_t *sb = (const uint8_t *)(lvm + slide) - lfo + cso;
+        const uint8_t *sb = (const uint8_t *)(lvm + sld) - lfo + cso;
         uint32_t hd[3];
         if (hrd(sb, hd, 12) && CFSwapInt32BigToHost(hd[0]) == 0xfade0cc0) {
             uint32_t len = CFSwapInt32BigToHost(hd[1]), cnt = CFSwapInt32BigToHost(hd[2]);
@@ -617,10 +662,10 @@ static inline NSDictionary * _Nonnull himx(uint32_t idx) {
     }
     return d;
 }
-static inline NSDictionary * _Nonnull hvmr(uint32_t limit) {
+static inline NSDictionary * _Nonnull hvmr(uint32_t lim) {
     NSMutableArray *out = [NSMutableArray array];
     vm_address_t a = 0;
-    int rwx = 0, wx = 0, total = 0;
+    int rwx = 0, wx = 0, tot = 0;
     uint64_t exec = 0, wr = 0;
     while (1) {
         vm_size_t sz = 0;
@@ -628,14 +673,14 @@ static inline NSDictionary * _Nonnull hvmr(uint32_t limit) {
         mach_msg_type_number_t c = VM_REGION_BASIC_INFO_COUNT_64;
         mach_port_t on;
         if (vm_region_64(mach_task_self(), &a, &sz, VM_REGION_BASIC_INFO_64, (vm_region_info_t)&bi, &c, &on) != KERN_SUCCESS) break;
-        total++;
+        tot++;
         int r = (bi.protection & VM_PROT_READ) != 0, w = (bi.protection & VM_PROT_WRITE) != 0, x = (bi.protection & VM_PROT_EXECUTE) != 0;
         if (x) exec += sz;
         if (w) wr += sz;
         if (w && x) wx++;
         if (r && w && x) rwx++;
         BOOL keep = x || (w && sz >= (1 << 20));
-        if (keep && out.count < limit) {
+        if (keep && out.count < lim) {
             NSMutableDictionary *d = [NSMutableDictionary dictionary];
             d[@"start"] = [NSString stringWithFormat:@"0x%lx", (unsigned long)a];
             d[@"end"] = [NSString stringWithFormat:@"0x%lx", (unsigned long)(a + sz)];
@@ -652,7 +697,7 @@ static inline NSDictionary * _Nonnull hvmr(uint32_t limit) {
         a += sz;
         if (a == 0) break;
     }
-    return @{@"regions": out, @"total": @(total), @"writeExec": @(wx), @"readWriteExec": @(rwx), @"execBytes": @(exec), @"writableBytes": @(wr)};
+    return @{@"regions": out, @"total": @(tot), @"writeExec": @(wx), @"readWriteExec": @(rwx), @"execBytes": @(exec), @"writableBytes": @(wr)};
 }
 static inline BOOL htrc(void) {
     int mib[4] = {CTL_KERN, KERN_PROC, KERN_PROC_PID, getpid()};
@@ -950,4 +995,6 @@ static inline NSDictionary * _Nonnull i2cd(const void * _Nonnull k, uintptr_t b)
     d[@"np"] = @(ps.count);
     return d;
 }
+#import "CxBr.h"
+#import "VaBr.h"
 #endif

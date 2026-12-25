@@ -13,7 +13,7 @@ let package = Package(
             name: "Hexiar",
             dependencies: ["CSupport"],
             path: "Sources",
-            exclude: ["Helpers/ObjCBridge.h"],
+            exclude: ["Helpers/ObjCBridge.h", "Helpers/CxBr.h", "Helpers/VaBr.h"],
             swiftSettings: [.swiftLanguageMode(.v5)]
         )
     ]

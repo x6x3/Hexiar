@@ -1,5 +1,5 @@
 import UIKit
-final class DmpVC: Sub {
+final class DpVC: Sub {
     private let tv = UITextView()
     private let spn = UIActivityIndicatorView(style: .large)
     private let ldl = UILabel()
@@ -7,11 +7,12 @@ final class DmpVC: Sub {
     private let aShr: Bool
     private var fUrl: URL?
     private var full = ""
-    init(title: String, aShr: Bool = false, prod: @escaping () -> (String, URL?)) {
+    var hint: String?
+    init(ttl: String, aShr: Bool = false, prod: @escaping () -> (String, URL?)) {
         self.prod = prod
         self.aShr = aShr
         super.init(nibName: nil, bundle: nil)
-        self.title = title
+        self.title = ttl
     }
     required init?(coder: NSCoder) { fatalError() }
     override func viewDidLoad() {
@@ -28,7 +29,7 @@ final class DmpVC: Sub {
         tv.alpha = 0
         gls.addSubview(tv)
         spn.color = Thm.txt
-        ldl.text = "Working..."
+        ldl.text = hint ?? "Working..."
         ldl.textColor = Thm.sec
         ldl.font = .systemFont(ofSize: 13)
         let ldg = UIStackView(arrangedSubviews: [spn, ldl])
@@ -51,6 +52,9 @@ final class DmpVC: Sub {
             UIBarButtonItem(image: sym("square.and.arrow.up"), style: .plain, target: self, action: #selector(shre)),
             UIBarButtonItem(image: sym("doc.on.doc"), style: .plain, target: self, action: #selector(cpt))
         ]
+        NotificationCenter.default.addObserver(forName: .vap, object: nil, queue: .main) { [weak self] n in
+            if let s = n.object as? String { self?.ldl.text = s }
+        }
         spn.startAnimating()
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             guard let self = self else { return }
@@ -66,12 +70,12 @@ final class DmpVC: Sub {
         spn.stopAnimating()
         UIView.animate(withDuration: 0.35) { self.tv.alpha = 1; self.ldl.alpha = 0 }
         if let u = url {
-            if aShr { Hpt.suc(); FilMg.sh.shre(u) }
+            if aShr { Hpt.suc(); FlMg.sh.shre(u) }
         }
     }
     @objc private func shre() {
         Hpt.tap()
-        if let u = fUrl { FilMg.sh.shre(u) }
+        if let u = fUrl { FlMg.sh.shre(u) }
     }
     @objc private func cpt() {
         UIPasteboard.general.string = full

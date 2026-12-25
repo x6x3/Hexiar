@@ -24,7 +24,7 @@ final class IlWr {
         try? h?.close()
     }
 }
-enum IlIns {
+enum IlIn {
     static let key = ["libil2cpp", "GameAssembly", "UnityFramework"]
     static let sysA = ["mscorlib", "System", "Mono.", "UnityEngine", "Unity.", "netstandard", "Newtonsoft", "Facades", "I18N", "Boo."]
     static let cap = 1500
@@ -37,16 +37,22 @@ enum IlIns {
         }
         return o
     }
+    static func det() -> [String] {
+        var o = imgs().map { "image:" + ($0 as NSString).lastPathComponent }
+        if FileManager.default.fileExists(atPath: RtIn.adr + "/Data/Managed/Metadata/global-metadata.dat") { o.append("file:global-metadata.dat") }
+        if objc_lookUpClass("UnityAppController") != nil { o.append("class:UnityAppController") }
+        return o
+    }
     static func mta() -> [String: Any] {
         let fm = FileManager.default
         var path: String?
-        let dir = RtIns.adr + "/Data/Managed/Metadata/global-metadata.dat"
+        let dir = RtIn.adr + "/Data/Managed/Metadata/global-metadata.dat"
         if fm.fileExists(atPath: dir) {
             path = dir
-        } else if let en = fm.enumerator(atPath: RtIns.adr) {
+        } else if let en = fm.enumerator(atPath: RtIn.adr) {
             while let f = en.nextObject() as? String {
                 if en.level > 8 { en.skipDescendants(); continue }
-                if (f as NSString).lastPathComponent == "global-metadata.dat" { path = RtIns.adr + "/" + f; break }
+                if (f as NSString).lastPathComponent == "global-metadata.dat" { path = RtIn.adr + "/" + f; break }
             }
         }
         guard let p = path else { return [:] }
@@ -99,7 +105,7 @@ enum IlIns {
         let bs = i2bs()
         let pfx = Cfg.sh.fPfx
         let all = Cfg.sh.sysC
-        let wr = IlWr(FilMg.sh.dir.appendingPathComponent("il2cpp_\(Ut.stp()).jsonl"))
+        let wr = IlWr(FlMg.sh.dir.appendingPathComponent("il2cpp_\(Ut.stp()).jsonl"))
         var nms = [String](), info = [[String: Any]](), cls = [[String: Any]]()
         var tc = 0, dc = 0, tm = 0, tf = 0, tp = 0
         for a in i2as() as? [[String: Any]] ?? [] {

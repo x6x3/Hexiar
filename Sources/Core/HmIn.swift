@@ -1,7 +1,7 @@
 import Foundation
 import ObjectiveC
 import MachO
-enum HmIns {
+enum HmIn {
     static let mag: [UInt8] = [0xC6, 0x1F, 0xBC, 0x03, 0xC1, 0x03, 0x19, 0x1F]
     static let keys = ["makeHermesRuntime", "HermesRuntime", "evaluateJavaScript", "evaluatePreparedJavaScript",
                        "prepareJavaScript", "HermesExecutor", "BCProvider", "BytecodeProvider", "HBC", "createBCProvider",
@@ -12,6 +12,23 @@ enum HmIns {
         for i in 0..<_dyld_image_count() {
             guard let c = _dyld_get_image_name(i) else { continue }
             if hhmp(c) { o.append((Int(i), String(cString: c))) }
+        }
+        return o
+    }
+    static func det() -> [String] {
+        var o = [String]()
+        for (_, p) in imgs() { o.append("image:" + (p as NSString).lastPathComponent) }
+        for n in ["RCTHermesInstance", "RCTHermes", "HermesExecutorFactory"] where objc_lookUpClass(n) != nil { o.append("class:" + n) }
+        let fm = FileManager.default
+        for f in (try? fm.contentsOfDirectory(atPath: RtIn.adr)) ?? [] {
+            let e = (f as NSString).pathExtension.lowercased()
+            guard ["jsbundle", "hbc", "bundle", "js", "bin", ""].contains(e) else { continue }
+            let p = RtIn.adr + "/" + f
+            guard let a = try? fm.attributesOfItem(atPath: p), (a[.type] as? FileAttributeType) == .typeRegular,
+                  ((a[.size] as? NSNumber)?.intValue ?? 0) > 4096, let h = FileHandle(forReadingAtPath: p) else { continue }
+            let b = h.readData(ofLength: 8)
+            try? h.close()
+            if [UInt8](b) == mag { o.append("bundle:" + f) }
         }
         return o
     }
@@ -225,7 +242,7 @@ enum HmIns {
                 }
                 var lns = [String]()
                 for i in 0..<sc { if let t = nm(i) { lns.append("\(i)\t\(t.replacingOccurrences(of: "\n", with: "\\n").replacingOccurrences(of: "\r", with: "\\r"))") } }
-                let fp = FilMg.sh.dir.appendingPathComponent("hermes_\(d.count)_strings.txt")
+                let fp = FlMg.sh.dir.appendingPathComponent("hermes_\(d.count)_strings.txt")
                 if (try? lns.joined(separator: "\n").write(to: fp, atomically: true, encoding: .utf8)) != nil { r["stringsFile"] = fp.path }
                 r["stringTotal"] = lns.count
             }
@@ -267,7 +284,7 @@ enum HmIns {
                                     "base": Ut.hex(UInt(bitPattern: _dyld_get_image_header(UInt32(i)))),
                                     "slide": Ut.hex(UInt(bitPattern: _dyld_get_image_vmaddr_slide(UInt32(i))))]
             for (k, v) in hiin(UInt32(i)) { d["\(k)"] = v }
-            for (k, v) in RtIns.fwv(p) { d[k] = v }
+            for (k, v) in RtIn.fwv(p) { d[k] = v }
             d["symbols"] = syms(i)
             d["objcClasses"] = hicl(p)
             arr.append(d)
@@ -291,7 +308,7 @@ enum HmIns {
     static func cpb(_ p: String) -> String {
         let fm = FileManager.default
         guard let a = try? fm.attributesOfItem(atPath: p), let sz = (a[.size] as? NSNumber)?.intValue else { return "unreadable" }
-        let dst = FilMg.sh.dir.appendingPathComponent("hermes_\(sz).hbc")
+        let dst = FlMg.sh.dir.appendingPathComponent("hermes_\(sz).hbc")
         if fm.fileExists(atPath: dst.path) { return dst.path }
         do { try fm.copyItem(atPath: p, toPath: dst.path); return dst.path } catch { return "copy failed: \(error.localizedDescription)" }
     }

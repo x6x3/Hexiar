@@ -29,6 +29,14 @@ enum Hpt {
 func sym(_ n: String, _ pt: CGFloat = 16, _ w: UIImage.SymbolWeight = .medium) -> UIImage? {
     UIImage(systemName: n, withConfiguration: UIImage.SymbolConfiguration(pointSize: pt, weight: w))
 }
+final class Ptr: NSObject, UIPointerInteractionDelegate {
+    static let sh = Ptr()
+    func pointerInteraction(_ i: UIPointerInteraction, styleFor r: UIPointerRegion) -> UIPointerStyle? {
+        guard let v = i.view else { return nil }
+        return UIPointerStyle(effect: .highlight(UITargetedPreview(view: v)))
+    }
+}
+func ptr(_ v: UIView) { v.addInteraction(UIPointerInteraction(delegate: Ptr.sh)) }
 class Sub: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -93,6 +101,7 @@ final class PBtn: UIButton {
         tintColor = Thm.txt
         widthAnchor.constraint(equalToConstant: 40).isActive = true
         heightAnchor.constraint(equalToConstant: 40).isActive = true
+        isPointerInteractionEnabled = true
         upd()
     }
     required init?(coder: NSCoder) { fatalError() }
@@ -110,15 +119,15 @@ final class GCrd: UIControl {
     let acc = UIStackView()
     let chv = UIImageView(image: UIImage(systemName: "chevron.right", withConfiguration: UIImage.SymbolConfiguration(pointSize: 11, weight: .semibold)))
     var otp: (() -> Void)?
-    init(icon: String, title: String, subtitle: String, chev: Bool = true) {
+    init(icon: String, ttl: String, sub: String, chev: Bool = true) {
         super.init(frame: .zero)
         ico.image = UIImage(systemName: icon, withConfiguration: UIImage.SymbolConfiguration(pointSize: 18, weight: .medium))
         ico.tintColor = Thm.txt
         ico.contentMode = .scaleAspectFit
-        tLbl.text = title
+        tLbl.text = ttl
         tLbl.font = .systemFont(ofSize: 16, weight: .medium)
         tLbl.textColor = Thm.txt
-        sLbl.text = subtitle
+        sLbl.text = sub
         sLbl.font = .systemFont(ofSize: 13)
         sLbl.textColor = Thm.sec
         chv.tintColor = Thm.ter
@@ -154,15 +163,16 @@ final class GCrd: UIControl {
         addTarget(self, action: #selector(dwn), for: [.touchDown, .touchDragEnter])
         addTarget(self, action: #selector(up), for: [.touchUpInside, .touchUpOutside, .touchCancel, .touchDragExit])
         addTarget(self, action: #selector(tpd), for: .touchUpInside)
+        ptr(self)
     }
     required init?(coder: NSCoder) { fatalError() }
-    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+    override func hitTest(_ pt: CGPoint, with event: UIEvent?) -> UIView? {
         guard isUserInteractionEnabled, !isHidden, alpha > 0.01 else { return nil }
         for sv in acc.subviews {
-            let p = sv.convert(point, from: self)
+            let p = sv.convert(pt, from: self)
             if let h = sv.hitTest(p, with: event) { return h }
         }
-        return bounds.contains(point) ? self : nil
+        return bounds.contains(pt) ? self : nil
     }
     @objc private func dwn() { backgroundColor = Thm.fill }
     @objc private func up() { UIView.animate(withDuration: 0.12) { self.backgroundColor = .clear } }
@@ -199,43 +209,60 @@ class GCel: UITableViewCell {
     }
     required init?(coder: NSCoder) { fatalError() }
 }
-final class OvWin: UIWindow {
-    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
-        let v = super.hitTest(point, with: event)
+final class OvWn: UIWindow {
+    override func hitTest(_ pt: CGPoint, with event: UIEvent?) -> UIView? {
+        let v = super.hitTest(pt, with: event)
         if v === self || v === rootViewController?.view { return nil }
         return v
     }
 }
-final class OvMgr {
-    static let sh = OvMgr()
-    private(set) var window: OvWin?
+final class OvMg {
+    static let sh = OvMg()
+    private(set) var window: OvWn?
     private weak var pKey: UIWindow?
     private var trs = 0
-    var root: OvRoot? { window?.rootViewController as? OvRoot }
+    var root: OvRt? { window?.rootViewController as? OvRt }
+    private init() {
+        let nc = NotificationCenter.default
+        for n in [UIScene.didActivateNotification, UIScene.willEnterForegroundNotification, UIScene.didDisconnectNotification] {
+            nc.addObserver(self, selector: #selector(syn), name: n, object: nil)
+        }
+    }
+    private func scn() -> UIWindowScene? {
+        let scs = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        return scs.first(where: { $0.activationState == .foregroundActive })
+            ?? scs.first(where: { $0.activationState == .foregroundInactive })
+    }
     func beg() {
         guard window == nil else { return }
         let scs = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-        let scn = scs.first(where: { $0.activationState == .foregroundActive })
-            ?? scs.first(where: { $0.activationState == .foregroundInactive })
-        if let scn = scn ?? (trs > 20 ? scs.first : nil) {
-            att(OvWin(windowScene: scn))
+        if let scn = scn() ?? (trs > 20 ? scs.first : nil) {
+            att(OvWn(windowScene: scn))
         } else if trs > 20, scs.isEmpty {
-            att(OvWin(frame: UIScreen.main.bounds))
+            att(OvWn(frame: UIScreen.main.bounds))
         } else {
             trs += 1
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { self.beg() }
         }
     }
-    private func att(_ w: OvWin) {
+    private func att(_ w: OvWn) {
         w.windowLevel = UIWindow.Level.alert + 100
         w.backgroundColor = .clear
-        w.rootViewController = OvRoot()
+        w.rootViewController = OvRt()
         w.isHidden = false
         window = w
+        Kbd.ins()
+    }
+    @objc func syn() {
+        DispatchQueue.main.async {
+            guard let w = self.window, let s = self.scn() else { return }
+            if w.windowScene !== s, w.windowScene?.activationState != .foregroundActive { w.windowScene = s }
+            self.root?.fit()
+        }
     }
     func skk(_ on: Bool) {
         if on {
-            pKey = VwDmp.wins().first(where: { $0.isKeyWindow })
+            pKey = VwDm.wins().first(where: { $0.isKeyWindow })
             window?.makeKey()
         } else {
             pKey?.makeKey()
@@ -252,6 +279,43 @@ final class OvMgr {
         }
         host.present(vc, animated: true)
     }
+}
+enum Kbd {
+    static let cmds: [(String, String, Selector)] = [
+        ("d", "Static dump", #selector(UIApplication.hxD)), ("r", "Record toggle", #selector(UIApplication.hxR)),
+        ("n", "Network", #selector(UIApplication.hxN)), ("f", "FLEX", #selector(UIApplication.hxF)),
+        ("b", "Browse files", #selector(UIApplication.hxB)), (",", "Settings", #selector(UIApplication.hxS)),
+        ("o", "Toggle Hexiar panel", #selector(UIApplication.hxO)), ("w", "Close Hexiar panel", #selector(UIApplication.hxW))
+    ]
+    static func ins() {
+        guard Eng.sh.once("kbd") else { return }
+        Swzl.hk(UIApplication.self, #selector(getter: UIResponder.keyCommands)) { o in
+            typealias C = @convention(c) (AnyObject, Selector) -> NSArray?
+            typealias B = @convention(block) (AnyObject) -> NSArray?
+            let f = unsafeBitCast(o, to: C.self)
+            let sl = #selector(getter: UIResponder.keyCommands)
+            let mine: [UIKeyCommand] = cmds.map { k in
+                let c = UIKeyCommand(input: k.0, modifierFlags: .command, action: k.2)
+                c.discoverabilityTitle = "Hexiar: " + k.1
+                return c
+            }
+            let b: B = { me in
+                let base = f(me, sl)
+                return ((base as? [UIKeyCommand] ?? []) + mine) as NSArray
+            }
+            return b
+        }
+    }
+}
+extension UIApplication {
+    @objc func hxD() { OvMg.sh.root?.act("d") }
+    @objc func hxR() { OvMg.sh.root?.act("r") }
+    @objc func hxN() { OvMg.sh.root?.act("n") }
+    @objc func hxF() { OvMg.sh.root?.act("f") }
+    @objc func hxB() { OvMg.sh.root?.act("b") }
+    @objc func hxS() { OvMg.sh.root?.act(",") }
+    @objc func hxO() { OvMg.sh.root?.act("o") }
+    @objc func hxW() { OvMg.sh.root?.act("w") }
 }
 final class Lgo: UIView {
     private let iv = UIImageView()
@@ -312,35 +376,44 @@ final class Nv: UINavigationController {
         return super.popViewController(animated: animated)
     }
 }
-final class OvRoot: UIViewController {
+final class OvRt: UIViewController {
     private let bs: CGFloat = 36
     private let btn = Gls(mat: .ult, rad: 10)
     private let lgo = Lgo()
     private let pnl = Gls(mat: .reg, rad: 22)
-    private let nav = Nv(rootViewController: Panel())
+    private let pan0 = Panl()
+    private lazy var nav = Nv(rootViewController: pan0)
     private let grb = UIView()
-    private let flx = FlxOv()
+    private let flx = FxOv()
     private(set) var iop = false
     private var col = false
     private var kbH: CGFloat = 0
-    private var bCtr: CGPoint?
+    private var rgt = Cfg.sh.bRt
+    private var fy = CGFloat(Cfg.sh.bY)
     private var drag = false
+    private var pad: Bool { traitCollection.userInterfaceIdiom == .pad }
+    override var supportedInterfaceOrientations: UIInterfaceOrientationMask {
+        VwDm.tvc()?.supportedInterfaceOrientations ?? (pad ? .all : .allButUpsideDown)
+    }
+    override var shouldAutorotate: Bool { VwDm.tvc()?.shouldAutorotate ?? true }
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .clear
         overrideUserInterfaceStyle = .dark
+        if fy < 0 || fy > 1 { fy = 0.2 }
         flx.frame = view.bounds
         flx.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         flx.isHidden = true
         flx.opk = { [weak self] in
             guard let v = Flex.sh.sel else { return }
-            self?.show(FlxDt(v))
+            self?.show(FxDt(v))
         }
         view.addSubview(flx)
         btn.frame = CGRect(x: 0, y: 0, width: bs, height: bs)
         lgo.frame = CGRect(x: 7, y: 7, width: bs - 14, height: bs - 14)
         btn.cv.addSubview(lgo)
         view.addSubview(btn)
+        ptr(btn)
         btn.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(tgl)))
         btn.addGestureRecognizer(UIPanGestureRecognizer(target: self, action: #selector(pan(_:))))
         let prs = UILongPressGestureRecognizer(target: self, action: #selector(prsd(_:)))
@@ -383,34 +456,85 @@ final class OvRoot: UIViewController {
         nav.navigationBar.addGestureRecognizer(UIPanGestureRecognizer(target: self, action: #selector(swp(_:))))
         pnl.alpha = 0; pnl.isHidden = true
         view.addSubview(pnl)
+        UIDevice.current.beginGeneratingDeviceOrientationNotifications()
         let nc = NotificationCenter.default
         nc.addObserver(self, selector: #selector(orc), name: .rcc, object: nil)
         nc.addObserver(self, selector: #selector(kbc(_:)), name: UIResponder.keyboardWillChangeFrameNotification, object: nil)
         nc.addObserver(self, selector: #selector(kbc(_:)), name: UIResponder.keyboardWillHideNotification, object: nil)
+        nc.addObserver(self, selector: #selector(dvr), name: UIDevice.orientationDidChangeNotification, object: nil)
+        nc.addObserver(self, selector: #selector(dvr), name: UIApplication.didBecomeActiveNotification, object: nil)
         orc()
     }
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        if bCtr == nil {
-            let s = view.safeAreaInsets
-            bCtr = CGPoint(x: view.bounds.maxX - bs / 2 - 10, y: s.top + 120)
-        }
-        if !drag { btn.center = clp(bCtr!) }
+        if !drag { btn.center = ctr() }
         if iop && pnl.transform == .identity { lpn() }
     }
-    private func plc() -> (CGRect, CGPoint) {
+    override func viewSafeAreaInsetsDidChange() {
+        super.viewSafeAreaInsetsDidChange()
+        view.setNeedsLayout()
+    }
+    override func traitCollectionDidChange(_ prev: UITraitCollection?) {
+        super.traitCollectionDidChange(prev)
+        view.setNeedsLayout()
+    }
+    override func viewWillTransition(to size: CGSize, with c: UIViewControllerTransitionCoordinator) {
+        super.viewWillTransition(to: size, with: c)
+        drag = false
+        c.animate(alongsideTransition: { _ in
+            self.view.setNeedsLayout()
+            self.view.layoutIfNeeded()
+        }, completion: { _ in self.fit() })
+    }
+    @objc private func dvr() {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { self.fit() }
+    }
+    func fit() {
+        guard isViewLoaded else { return }
+        view.setNeedsLayout()
+        view.layoutIfNeeded()
+        flx.setNeedsDisplay()
+        NotificationCenter.default.post(name: .fxc, object: nil)
+    }
+    private func sfr() -> CGRect {
         let b = view.bounds, s = view.safeAreaInsets
-        let w = min(b.width - 24, 340)
-        let top = s.top + 8
-        let bot = b.height - max(s.bottom, kbH) - 8
+        return CGRect(x: s.left, y: s.top, width: max(b.width - s.left - s.right, bs + 20), height: max(b.height - s.top - s.bottom, bs + 20))
+    }
+    private func ctr() -> CGPoint {
+        let r = sfr()
+        let x = rgt ? r.maxX - bs / 2 - 10 : r.minX + bs / 2 + 10
+        let y = r.minY + bs / 2 + min(max(fy, 0), 1) * (r.height - bs)
+        return CGPoint(x: x, y: y)
+    }
+    private func clp(_ p: CGPoint) -> CGPoint {
+        let r = sfr(), h = bs / 2
+        return CGPoint(x: min(max(p.x, r.minX + h + 6), r.maxX - h - 6), y: min(max(p.y, r.minY + h), r.maxY - h))
+    }
+    private func plc() -> (CGRect, CGPoint) {
+        let b = view.bounds, s = view.safeAreaInsets, m: CGFloat = 8
+        let l = s.left + m, r = b.width - s.right - m
+        let top = s.top + m
+        let bot = b.height - max(s.bottom, kbH) - m
+        let aw = r - l, ah = bot - top
         let c = btn.center
         let bf = CGRect(x: c.x - bs / 2, y: c.y - bs / 2, width: bs, height: bs)
-        let up = c.y > b.midY
-        let avl = max(up ? bf.minY - 8 - top : bot - bf.maxY - 8, 160)
-        let h = col ? 60 : min(480, avl, bot - top)
-        var x = c.x < b.midX ? bf.minX : bf.maxX - w
-        x = min(max(x, 8), b.width - 8 - w)
-        var y = up ? bf.minY - 8 - h : bf.maxY + 8
+        let land = b.width > b.height
+        let dock = land && aw - bs - 3 * m >= 300
+        var w: CGFloat, h: CGFloat, x: CGFloat, y: CGFloat
+        if dock {
+            w = min(pad ? 480 : 440, aw - bs - 3 * m)
+            h = col ? 60 : min(pad ? 600 : 460, ah)
+            x = c.x > b.midX ? bf.minX - m - w : bf.maxX + m
+            y = c.y - h / 2
+        } else {
+            w = min(aw, pad ? 420 : 340)
+            let up = c.y > b.midY
+            let avl = max(up ? bf.minY - m - top : bot - bf.maxY - m, min(160, ah))
+            h = col ? 60 : min(pad ? 640 : 480, avl, ah)
+            x = c.x < b.midX ? bf.minX : bf.maxX - w
+            y = up ? bf.minY - m - h : bf.maxY + m
+        }
+        x = min(max(x, l), max(l, r - w))
         y = min(max(y, top), max(top, bot - h))
         let f = CGRect(x: x, y: y, width: w, height: h)
         let ax = min(max((c.x - x) / w, 0), 1), ay = min(max((c.y - y) / h, 0), 1)
@@ -418,12 +542,9 @@ final class OvRoot: UIViewController {
     }
     private func lpn() {
         guard !pnl.isHidden else { return }
-        pnl.frame = plc().0
-    }
-    private func clp(_ p: CGPoint) -> CGPoint {
-        let s = view.safeAreaInsets, r = bs / 2
-        return CGPoint(x: min(max(p.x, r + 6), view.bounds.width - r - 6),
-                       y: min(max(p.y, s.top + r), view.bounds.height - s.bottom - r))
+        let (f, a) = plc()
+        pnl.layer.anchorPoint = a
+        pnl.frame = f
     }
     @objc private func prsd(_ g: UILongPressGestureRecognizer) {
         switch g.state {
@@ -446,9 +567,13 @@ final class OvRoot: UIViewController {
         case .ended, .cancelled:
             drag = false
             let v = g.velocity(in: view)
-            var target = clp(CGPoint(x: btn.center.x + v.x * 0.12, y: btn.center.y + v.y * 0.12))
-            target.x = target.x < view.bounds.midX ? bs / 2 + 10 : view.bounds.width - bs / 2 - 10
-            bCtr = target
+            let p = clp(CGPoint(x: btn.center.x + v.x * 0.12, y: btn.center.y + v.y * 0.12))
+            let r = sfr()
+            rgt = p.x >= view.bounds.midX
+            fy = min(max((p.y - r.minY - bs / 2) / max(r.height - bs, 1), 0), 1)
+            Cfg.sh.bRt = rgt
+            Cfg.sh.bY = Double(fy)
+            let target = ctr()
             let dist = hypot(target.x - btn.center.x, target.y - btn.center.y)
             let spd = min(hypot(v.x, v.y) / max(dist, 1), 8)
             UIView.animate(withDuration: 0.55, delay: 0, usingSpringWithDamping: 0.78, initialSpringVelocity: spd, options: [.allowUserInteraction]) {
@@ -488,15 +613,28 @@ final class OvRoot: UIViewController {
         if nav.viewControllers.count > 1 { nav.popToRootViewController(animated: false) }
         nav.pushViewController(vc, animated: true)
     }
+    func act(_ k: String) {
+        guard OvMg.sh.window?.isHidden == false else { return }
+        switch k {
+        case "d": opn(); if nav.viewControllers.count > 1 { nav.popToRootViewController(animated: false) }; pan0.runS()
+        case "r": pan0.togR()
+        case "n": show(NtVC())
+        case "f": Flex.sh.on.toggle(); Hpt.tap(); NotificationCenter.default.post(name: .fxc, object: nil); if Flex.sh.on { cls() }
+        case "b": show(BrVC(nil))
+        case ",": show(StVC())
+        case "o": tgl()
+        case "w": cls()
+        default: break
+        }
+    }
     func opn() {
         guard !iop else { return }
         iop = true
         col = false
-        OvMgr.sh.skk(true)
+        OvMg.sh.skk(true)
         pnl.layer.removeAllAnimations()
         pnl.transform = .identity
         pnl.isHidden = false
-        pnl.layer.anchorPoint = plc().1
         lpn()
         view.layoutIfNeeded()
         pnl.alpha = 0
@@ -516,10 +654,10 @@ final class OvRoot: UIViewController {
         } completion: { _ in
             if !self.iop { self.pnl.isHidden = true; self.pnl.transform = .identity }
         }
-        OvMgr.sh.skk(false)
+        OvMg.sh.skk(false)
     }
     @objc private func orc() {
-        lgo.tint(DyRec.sh.isr ? Thm.red : .white)
+        lgo.tint(DyRc.sh.isr ? Thm.red : .white)
     }
     @objc private func kbc(_ n: Notification) {
         if n.name == UIResponder.keyboardWillHideNotification { kbH = 0 }
@@ -533,6 +671,6 @@ final class OvRoot: UIViewController {
         }
     }
 }
-extension OvRoot: UIGestureRecognizerDelegate {
+extension OvRt: UIGestureRecognizerDelegate {
     func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
 }
