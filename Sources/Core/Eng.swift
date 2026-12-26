@@ -111,11 +111,13 @@ final class Eng {
         return o
     }
     func hks() {
+        guard Gate.rdy else { return }
         JsIn.ins()
         FlIn.ins()
         WvIn.ins()
     }
     func beg() {
+        guard Gate.ok({ [unowned self] in self.beg() }) else { return }
         hks()
         tr += 1
         if tr < 40 {

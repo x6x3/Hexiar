@@ -107,6 +107,7 @@ final class NtVC: Sub, UITableViewDataSource, UITableViewDelegate, UISearchBarDe
     private var defr = false
     override func viewDidLoad() {
         super.viewDidLoad()
+        _ = saf { NtIn.sh.ini() }
         view.backgroundColor = NH.bg
         ttl.text = "Network"
         ttl.textColor = .white

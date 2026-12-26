@@ -5,7 +5,7 @@ enum Fmt: String {
 }
 final class Cfg {
     static let sh = Cfg()
-    static let ver = "1.5"
+    static let ver = "1.5.1"
     private let d = UserDefaults.standard
     private func k(_ s: String) -> String { "Hexiar." + s }
     var aRec: Bool {
@@ -68,7 +68,7 @@ final class Cfg {
         set { d.set(newValue, forKey: k("jsHook")) }
     }
     var skt: Bool {
-        get { (d.object(forKey: k("socket")) as? Bool) ?? true }
+        get { (d.object(forKey: k("socket")) as? Bool) ?? false }
         set { d.set(newValue, forKey: k("socket")) }
     }
     var asv: Bool {

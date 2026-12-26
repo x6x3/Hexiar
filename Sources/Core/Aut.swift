@@ -107,6 +107,14 @@ final class Aut {
     var lta: UInt64 = 0
     var tkn: UInt64 = 0
     var an0 = 0
+    func die() {
+        lk.lock()
+        guard run else { lk.unlock(); return }
+        run = false
+        let t = tms; tms = []
+        lk.unlock()
+        for x in t { x.cancel() }
+    }
     var isOn: Bool { lk.lock(); defer { lk.unlock() }; return run }
     func cnt() -> (hp: Int, go: Int, cd: Int, en: Int) { pl.lock(); defer { pl.unlock() }; return pub }
     func tm(_ t: UInt64) -> Double { TrIn.sh.tm(t) }

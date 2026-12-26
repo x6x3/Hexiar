@@ -43,7 +43,7 @@ __attribute__((constructor)) static void load(void) {
     if (![app.bundlePath hasSuffix:@".app"] || [app.bundleIdentifier isEqualToString:@"com.apple.springboard"]) return;
     [NSNotificationCenter.defaultCenter addObserver:HxHd.me selector:@selector(add:) name:UIWindowDidBecomeKeyNotification object:nil];
     if ([NSUserDefaults.standardUserDefaults boolForKey:key]) {
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(5.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
             sfl(^{ hxi(); });
         });
     }

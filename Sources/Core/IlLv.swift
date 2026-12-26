@@ -34,6 +34,7 @@ final class IlLv {
     var wrr: IlWr? { wr }
     private var tm: DispatchSourceTimer?
     private var fm: DispatchSourceTimer?
+    private var fw: DispatchSourceTimer?
     private let q = DispatchQueue(label: "il.lv", qos: .utility)
     private var wr: IlWr?
     private var ob: [Ob] = []
@@ -43,6 +44,12 @@ final class IlLv {
     private var lgt = true
     private var nw: [(String, UInt)]?
     private let lk = NSLock()
+    func die() {
+        on = false
+        tm?.cancel(); tm = nil
+        fm?.cancel(); fm = nil
+        wr?.fsh()
+    }
     var dur: TimeInterval { on ? Clk.now : 0 }
     var cps: Double { on ? Double(chg) / max(Clk.now, 0.5) : 0 }
     func sta() {
@@ -66,6 +73,11 @@ final class IlLv {
         h.setEventHandler { [weak self] in self?.tic() }
         h.resume()
         tm = h
+        let w = DispatchSource.makeTimerSource(queue: q)
+        w.schedule(deadline: .now() + 0.5, repeating: 0.5, leeway: .milliseconds(50))
+        w.setEventHandler { [weak self] in self?.wr?.fsh() }
+        w.resume()
+        fw = w
         NotificationCenter.default.post(name: .rcc, object: nil)
     }
     func rfn() { fnd() }
@@ -96,6 +108,7 @@ final class IlLv {
         switch t {
         case 0: return "\(Double(Float(bitPattern: w)))"
         case 1: return "\(Int32(bitPattern: w))"
+        case 3: return "\(Int64(bitPattern: UInt64(w)))"
         default: return (w & 255) != 0 ? "1" : "0"
         }
     }
@@ -130,7 +143,7 @@ final class IlLv {
             let t = d["t"] as? String ?? ""
             let of = IlLv.off(k) ?? -1
             var c: UInt8 = 9
-            if t == "System.Single" { c = 0 } else if t == "System.Int32" { c = 1 } else if t == "System.Boolean" { c = 2 }
+            if t == "System.Single" { c = 0 } else if t == "System.Int32" { c = 1 } else if t == "System.Boolean" { c = 2 } else if t == "System.Int64" { c = 3 }
             let sk = o.cn + "|" + k
             let old = sts[sk]?.lv
             rec(o, k, t, old, s, el)
@@ -148,7 +161,8 @@ final class IlLv {
         }
         if o.pl.isEmpty { return }
         o.lo = o.pl.map { $0.o }.min() ?? 0
-        o.sp = (o.pl.map { $0.o }.max() ?? 0) + 4 - o.lo
+        let mx = o.pl.max(by: { $0.o < $1.o })!
+        o.sp = mx.o + (mx.t == 3 ? 8 : 4) - o.lo
     }
     private static func raw(_ t: UInt8, _ s: String) -> UInt32 {
         switch t {
@@ -187,13 +201,20 @@ final class IlLv {
                 if o.fl[i] > wl && (o.tk + i) % 5 != 0 { continue }
                 let b = e.o - o.lo
                 var w: UInt32 = 0
-                for j in 0..<4 where b + j < buf.count { w |= UInt32(buf[b + j]) << UInt32(8 * j) }
+                let nb = e.t == 3 ? 8 : 4
+                for j in 0..<min(nb, 4) where b + j < buf.count { w |= UInt32(buf[b + j]) << UInt32(8 * j) }
                 if e.t == 2 { w &= 255 }
                 let pw = o.lw[i]
                 if w == pw { o.fl[i] += 1; continue }
                 o.fl[i] = 0
                 o.lw[i] = w
-                let ty = e.t == 0 ? "System.Single" : (e.t == 1 ? "System.Int32" : "System.Boolean")
+                let ty: String
+                switch e.t {
+                case 0: ty = "System.Single"
+                case 1: ty = "System.Int32"
+                case 3: ty = "System.Int64"
+                default: ty = "System.Boolean"
+                }
                 rec(o, e.k, ty, fmt(e.t, pw), fmt(e.t, w), el)
             }
         }
@@ -206,6 +227,7 @@ final class IlLv {
         on = false
         tm?.cancel(); tm = nil
         fm?.cancel(); fm = nil
+        fw?.cancel(); fw = nil
         q.sync {}
         wr?.end()
         let du = Date().timeIntervalSince(t0)
@@ -228,6 +250,9 @@ final class IlLv {
                 else if z.ty == "System.Single", let l = fl[p[0]], l.contains(o - 4), l.contains(o - 8) { r = "pos"; lb = "pos" }
                 else if z.ty == "System.Boolean" { r = "flag"; lb = z.fv == "0" ? "isDead" : "isAlive" }
                 else if z.ty == "System.Int32" && z.dn > 0 && z.dn >= z.up { r = "cnt"; lb = "ammo" }
+                else if z.ty == "System.Int32" && z.up > 3 && z.dn == 0 { r = "xp"; lb = "xp" }
+                else if z.ty == "System.Int32" && z.up > 3 && z.dn > 0 && z.up > z.dn * 2 { r = "gold"; lb = "coin" }
+                else if z.ty == "System.Int32" && z.up > 0 && z.dn > 0 { r = "cur"; lb = "currency" }
                 else if z.ty == "System.Single" && z.n > 20 { r = "motion"; lb = "spd" }
                 else if z.ty.hasSuffix("Vector3") { r = "pos"; lb = "pos" }
             } else if z.ty == "System.Single", let x = Double(z.lv), x > 1, x <= 1000 {
@@ -236,6 +261,11 @@ final class IlLv {
                 lb = "name"
             }
             var e: [String: Any] = ["c": p[0], "f": p[1], "n": z.n, "up": z.up, "dn": z.dn, "r": r, "ty": z.ty, "v0": z.fv, "v1": z.lv]
+            if z.up > 0 && z.dn == 0 { e["dir"] = "up" }
+            else if z.dn > 0 && z.up == 0 { e["dir"] = "dn" }
+            else if z.up > 0 && z.dn > 0 { e["dir"] = "both" }
+            if !z.mn.isInfinite { e["mn"] = z.mn }
+            if !z.mx.isInfinite { e["mx"] = z.mx }
             if !lb.isEmpty { e["l"] = lb }
             rk.append(e)
             let nm = p[1].split(separator: " ", maxSplits: 1).dropFirst().first.map(String.init) ?? ""

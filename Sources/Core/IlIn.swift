@@ -35,7 +35,8 @@ enum IlIn {
     static let sysA = ["mscorlib", "System", "Mono.", "UnityEngine", "Unity.", "netstandard", "Newtonsoft", "Facades", "I18N", "Boo."]
     static let cap = 100000
     static let mxf = 4000
-    static let pri = ["Player", "Network", "Photon", "Weapon", "Camera", "Damage", "Game", "Bullet", "Fire", "Health"]
+    static let pri = ["Player", "Network", "Photon", "Weapon", "Camera", "Damage", "Game", "Bullet", "Fire", "Health",
+                       "BattleRoyale", "Survival", "Parachute", "Zone", "Loot", "Pickup", "Currency", "Coin", "Gem", "Shop", "Wallet"]
     static func imgs() -> [String] {
         var o = [String]()
         for i in 0..<_dyld_image_count() {

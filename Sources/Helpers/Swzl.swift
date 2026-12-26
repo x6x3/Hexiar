@@ -1,5 +1,7 @@
 import Foundation
 import ObjectiveC
+import MachO
+import Darwin
 enum Swzl {
     @discardableResult
     static func sw(_ cls: AnyClass, _ orig: Selector, _ repl: Selector, cm: Bool = false) -> Bool {
@@ -32,9 +34,13 @@ enum Ut {
     static func norm(_ p: String) -> String { p.hasPrefix("/private/") ? String(p.dropFirst(8)) : p }
     static func hex(_ v: UInt) -> String { "0x" + String(v, radix: 16) }
     static func iso(_ d: Date) -> String {
-        let f = ISO8601DateFormatter()
-        f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        return f.string(from: d)
+        let t = d.timeIntervalSince1970
+        guard t.isFinite, t > -62135596800, t < 253402300799 else { return "" }
+        var sec = time_t(t.rounded(.down))
+        var tmv = tm()
+        guard gmtime_r(&sec, &tmv) != nil else { return "" }
+        let ms = max(0, min(999, Int((t - t.rounded(.down)) * 1000)))
+        return String(format: "%04d-%02d-%02dT%02d:%02d:%02d.%03dZ", Int(tmv.tm_year) + 1900, Int(tmv.tm_mon) + 1, Int(tmv.tm_mday), Int(tmv.tm_hour), Int(tmv.tm_min), Int(tmv.tm_sec), ms)
     }
     static func stp(_ d: Date = Date()) -> String {
         let f = DateFormatter()
@@ -144,5 +150,38 @@ extension Ut {
         case let o as NSObject: return "<\(NSStringFromClass(type(of: o))) \(ptr(o))>"
         default: return "<\(type(of: v))>"
         }
+    }
+}
+
+enum Gate {
+    static let dly: Double = 8
+    private static let st: Double = {
+        var mib: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_PID, getpid()]
+        var ki = kinfo_proc()
+        var sz = MemoryLayout<kinfo_proc>.stride
+        guard sysctl(&mib, 4, &ki, &sz, nil, 0) == 0 else { return Date().timeIntervalSince1970 }
+        let t = ki.kp_proc.p_un.__p_starttime
+        return Double(t.tv_sec) + Double(t.tv_usec) / 1_000_000
+    }()
+    static var age: Double { Date().timeIntervalSince1970 - st }
+    static var rdy: Bool { age >= dly }
+    static let ig: Bool = {
+        for i in 0..<_dyld_image_count() {
+            if let n = _dyld_get_image_name(i), strstr(n, "iGameGod") != nil { return true }
+        }
+        return false
+    }()
+    static func ok(_ f: @escaping () -> Void) -> Bool {
+        if rdy { return true }
+        let w = max(0.5, dly - age + 0.5)
+        DispatchQueue.main.asyncAfter(deadline: .now() + w) { _ = saf { f() } }
+        return false
+    }
+    static func rd(_ a: UInt, _ n: Int) -> Bool {
+        guard n > 0, a >= 0x100000000, a < 0x800000000000 else { return false }
+        var buf = [UInt8](repeating: 0, count: min(n, 4096))
+        var got: vm_size_t = 0
+        let n = buf.count
+        return buf.withUnsafeMutableBytes { vm_read_overwrite(mach_task_self_, vm_address_t(a), vm_size_t(n), vm_address_t(UInt(bitPattern: $0.baseAddress)), &got) == KERN_SUCCESS }
     }
 }

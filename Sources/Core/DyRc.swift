@@ -23,8 +23,8 @@ final class DyRc {
     }()
     private var drp = 0
     private var byt = 0
-    private let mxe = 150_000
-    private let mxb = 64 * 1024 * 1024
+    private let mxe = 300_000
+    private let mxb = 128 * 1024 * 1024
     private(set) var sdt = Date()
     private var sUp: TimeInterval = 0
     private var tmr: DispatchSourceTimer?
@@ -88,11 +88,32 @@ final class DyRc {
         let r = UnsafeMutableRawPointer(b).assumingMemoryBound(to: UInt.self)
         return (0..<min(m, n)).map { r[$0] }
     }
+    private var trm = false
+    func die() {
+        guard isr else { return }
+        tmr?.cancel(); tmr = nil
+        lv.pointee = false
+        Hk.act = false
+        Asv.sh.end()
+        DyAl.sh.die()
+        IlLv.sh.die()
+        Aut.sh.die()
+    }
     func sRec() {
         guard !isr else { return }
-        Trc.ini()
-        NtIn.sh.ini()
+        guard Gate.ok({ [unowned self] in self.sRec() }) else { return }
+        _ = saf { Trc.ini() }
+        _ = saf { NtIn.sh.ini() }
+        _ = saf { Eng.sh.beg() }
         NtIn.sh.frc = true
+        if !trm {
+            trm = true
+            NotificationCenter.default.addObserver(forName: UIApplication.willTerminateNotification, object: nil, queue: nil) { [weak self] _ in self?.die() }
+            NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: nil) { [weak self] _ in
+                guard let _ = self else { return }
+                IlLv.sh.wrr?.fsh()
+            }
+        }
         let iv = Cfg.sh.ivl
         let lit = Cfg.sh.lit
         let deep = Cfg.sh.deep
@@ -297,6 +318,9 @@ final class DyRc {
                 autoreleasepool {
                     var d = RtIn.dCl(cls)
                     d["level"] = tk
+                    for k in ["methods", "properties", "ivars", "protocols"] {
+                        if let a = d[k] as? [Any], a.count > 20 { d[k] = Array(a.prefix(20)); d[k + "T"] = a.count }
+                    }
                     self.rec("classScan", d)
                     if hook && hcin(cls) { Hk.ins(cls) }
                 }

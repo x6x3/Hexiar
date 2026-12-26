@@ -107,7 +107,7 @@ enum NtSk {
         }
     }
     static func ini() {
-        guard Cfg.sh.skt, Eng.sh.once("sock") else { return }
+        guard Cfg.sh.skt, !Gate.ig, Gate.rdy, Eng.sh.once("sock") else { return }
         guard let m = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "MSHookFunction") else {
             NtIn.sh.log("socket capture off, MSHookFunction missing")
             return

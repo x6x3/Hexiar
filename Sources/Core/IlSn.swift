@@ -1,10 +1,17 @@
 import Foundation
 enum IlSn {
-    static let dflt = ["Player_move_c", "NetworkStartTable", "GameConnect", "PhotonNetwork", "PhotonView", "WeaponSounds"]
+    static let dflt = ["Player_move_c", "NetworkStartTable", "GameConnect", "PhotonNetwork", "PhotonView", "WeaponSounds",
+                        "BattleRoyaleController", "BRPlayerController", "SurvivalController", "ZoneController", "ParachuteController",
+                        "LootItem", "PickupItem", "ItemPickup", "BRManager"]
+    static let brk = ["BattleRoyale", "Survival", "Parachute", "Zone", "Loot", "PickUp", "Pickup", "ItemDrop"]
     static func tgs() -> [String] {
         let u = Cfg.sh.snc.split(whereSeparator: { $0 == "," || $0 == " " }).map(String.init)
         var o = [String]()
         for x in u + dflt where !o.contains(x) { o.append(x) }
+        if ixld() && i2dm() != nil {
+            let m = IlCx.sh.mat(brk)
+            for e in m.prefix(20) where !o.contains(e.nm) { o.append(e.nm) }
+        }
         return o
     }
     static func dmp() -> [String: Any] {

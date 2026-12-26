@@ -8,6 +8,9 @@ final class DyAl {
     private var nt = [String]()
     private var arm = ""
     var act: Bool { on && ok }
+    func die() {
+        on = false
+    }
     var st: String {
         guard on else { return "" }
         guard ok else { return "no IL2CPP" }

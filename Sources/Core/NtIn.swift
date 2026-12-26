@@ -444,6 +444,7 @@ final class NtIn {
     }
     func ini() {
         guard !isIn else { return }
+        guard Gate.ok({ [unowned self] in self.ini() }) else { return }
         isIn = true
         let ps = NtPs.sh
         if prx {
