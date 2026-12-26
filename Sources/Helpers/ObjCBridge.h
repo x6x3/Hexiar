@@ -804,6 +804,19 @@ struct hi2 {
     void *(*snew)(const char *);
     void *(*tatt)(const void *);
     void (*tdet)(void *);
+    const void *(*mpt)(const void *, uint32_t);
+    uint32_t (*mprm)(const void *);
+    const void *(*cfbn)(const void *, const char *, const char *);
+    uint32_t (*cflg)(const void *, uint32_t *);
+    const void *(*cfbi)(const void *, const char *, const char *);
+    void *(*fsv)(const void *, void *);
+    const void *(*oinv)(const void *, const void *, void **, const void **);
+    void *(*obn)(const void *, uint32_t);
+    const void *(*tcls)(const void *);
+    size_t (*osz)(const void *);
+    const void *(*cenm)(const void *);
+    const void *(*cgti)(const void *);
+    int (*cvt)(const void *);
 };
 static inline struct hi2 * _Nonnull i2g(void) {
     static struct hi2 s;
@@ -866,6 +879,19 @@ static inline BOOL i2ld(void) {
     I2R(snew, "il2cpp_string_new");
     I2R(tatt, "il2cpp_thread_attach");
     I2R(tdet, "il2cpp_thread_detach");
+    I2R(mpt, "il2cpp_method_get_param");
+    I2R(mprm, "il2cpp_method_get_param_count");
+    I2R(cfbn, "il2cpp_class_from_name");
+    I2R(cflg, "il2cpp_class_get_flags");
+    I2R(cfbi, "il2cpp_class_from_il2cpp_type");
+    I2R(fsv, "il2cpp_field_static_get_value");
+    I2R(oinv, "il2cpp_runtime_invoke");
+    I2R(obn, "il2cpp_object_new");
+    I2R(tcls, "il2cpp_type_get_class_or_element_class");
+    I2R(osz, "il2cpp_class_instance_size");
+    I2R(cenm, "il2cpp_class_enum_basetype");
+    I2R(cgti, "il2cpp_class_get_type");
+    I2R(cvt, "il2cpp_class_is_valuetype");
     i2.rdy = i2.dom && i2.asms && i2.aimg && i2.inm && i2.icnt && i2.icls && i2.cnm && i2.cns && i2.cpar
         && i2.cmth && i2.cfld && i2.cprp && i2.mnm && i2.mpc && i2.fnm && i2.fof && i2.pnm && i2.tnm;
     i2.ok = 1;
@@ -958,6 +984,44 @@ static inline uintptr_t i2mp(const void * _Nullable m) {
 static inline NSString * _Nonnull i2ra(uintptr_t a, uintptr_t b) {
     return [NSString stringWithFormat:@"0x%lx", (unsigned long)((b && a >= b) ? a - b : a)];
 }
+static inline NSArray * _Nonnull i2pt(const void * _Nonnull m) {
+    NSMutableArray *a = [NSMutableArray array];
+    if (!i2.mpt || !i2.tnm) return a;
+    uint32_t n = i2.mpc(m);
+    for (uint32_t j = 0; j < n && j < 32; j++) {
+        const void *t = i2.mpt(m, j);
+        if (!t) { [a addObject:@""]; continue; }
+        [a addObject:i2tn(t)];
+    }
+    return a;
+}
+static inline NSArray * _Nonnull i2ev(const void * _Nonnull k) {
+    NSMutableArray *a = [NSMutableArray array];
+    if (!i2.cfld || !i2.fnm || !i2.ffl || !i2.fsv) return a;
+    void *it = NULL;
+    const void *f;
+    int n = 0;
+    while (n++ < 4096 && (f = i2.cfld(k, &it))) {
+        int fl = i2.ffl(f);
+        if (!(fl & 0x10) || !(fl & 0x40)) continue;
+        uint8_t buf[8];
+        memset(buf, 0, 8);
+        @try { i2.fsv(f, buf); } @catch (...) { continue; }
+        int64_t v;
+        memcpy(&v, buf, 8);
+        [a addObject:@{@"n": i2s(i2.fnm(f)), @"v": @(v)}];
+    }
+    return a;
+}
+static inline NSDictionary * _Nullable i2sv(const void * _Nonnull k, const void * _Nonnull f) {
+    if (!i2.fsv) return nil;
+    uint8_t buf[64];
+    memset(buf, 0, sizeof(buf));
+    @try { i2.fsv(f, buf); } @catch (...) { return nil; }
+    uint64_t v;
+    memcpy(&v, buf, 8);
+    return @{@"raw": [NSString stringWithFormat:@"0x%llx", (unsigned long long)v], @"p": @(v != 0)};
+}
 static inline NSDictionary * _Nonnull i2cd(const void * _Nonnull k, uintptr_t b) {
     NSMutableDictionary *d = [NSMutableDictionary dictionaryWithCapacity:10];
     d[@"namespace"] = i2s(i2.cns(k));
@@ -982,7 +1046,11 @@ static inline NSDictionary * _Nonnull i2cd(const void * _Nonnull k, uintptr_t b)
             e[@"offset"] = @((long long)i2.fof(f));
             e[@"type"] = i2tn(i2.fty ? i2.fty(f) : NULL);
             int fl = i2.ffl ? i2.ffl(f) : 0;
-            if (fl & 0x10) e[@"static"] = @YES;
+            if (fl & 0x10) {
+                e[@"static"] = @YES;
+                NSDictionary *sv = i2sv(k, f);
+                if (sv) e[@"sval"] = sv;
+            }
             if (fl & 0x40) e[@"const"] = @YES;
             [fs addObject:e];
         }
@@ -998,10 +1066,13 @@ static inline NSDictionary * _Nonnull i2cd(const void * _Nonnull k, uintptr_t b)
             e[@"name"] = i2s(i2.mnm(m));
             e[@"params"] = @(i2.mpc(m));
             e[@"ret"] = i2tn(i2.mret ? i2.mret(m) : NULL);
+            NSArray *pt = i2pt(m);
+            if (pt.count) e[@"ptypes"] = pt;
             uint32_t il = 0;
             uint32_t fl = i2.mflg ? i2.mflg(m, &il) : 0;
             if (fl & 0x10) e[@"static"] = @YES;
             if (fl & 0x400) e[@"abstract"] = @YES;
+            if (fl & 0x40) e[@"virtual"] = @YES;
             uintptr_t a = i2mp(m);
             if (a) {
                 e[@"addr"] = [NSString stringWithFormat:@"0x%lx", (unsigned long)a];
@@ -1031,10 +1102,16 @@ static inline NSDictionary * _Nonnull i2cd(const void * _Nonnull k, uintptr_t b)
     d[@"nf"] = @(fs.count);
     d[@"nm"] = @(ms.count);
     d[@"np"] = @(ps.count);
+    if (i2.cvt && i2.cvt(k) && i2.cenm) {
+        NSArray *ev = i2ev(k);
+        if (ev.count) d[@"enumValues"] = ev;
+    }
+    if (i2.osz) d[@"isize"] = @(i2.osz(k));
     return d;
 }
 #import "CxBr.h"
 #import "VaBr.h"
 #import "TrBr.h"
 #import "MsBr.h"
+#import "IxBr.h"
 #endif

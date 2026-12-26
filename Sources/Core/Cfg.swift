@@ -5,7 +5,7 @@ enum Fmt: String {
 }
 final class Cfg {
     static let sh = Cfg()
-    static let ver = "1.3"
+    static let ver = "1.3.1"
     private let d = UserDefaults.standard
     private func k(_ s: String) -> String { "Hexiar." + s }
     var aRec: Bool {
@@ -22,6 +22,14 @@ final class Cfg {
     }
     var fPfx: [String] {
         cFil.split(whereSeparator: { $0 == "," || $0 == " " }).map(String.init).filter { !$0.isEmpty }
+    }
+    var tcf: String {
+        get { d.string(forKey: k("trcls")) ?? "" }
+        set { d.set(newValue, forKey: k("trcls")) }
+    }
+    var snc: String {
+        get { d.string(forKey: k("snapcls")) ?? "Player_move_c" }
+        set { d.set(newValue, forKey: k("snapcls")) }
     }
     var non: Bool {
         get { (d.object(forKey: k("network")) as? Bool) ?? true }

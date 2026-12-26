@@ -201,7 +201,16 @@ final class TrIn {
             var ss = [String]()
             for v in x.prefix(4) where isp(v) && !(UInt(v) >= bas && UInt(v) < iend) { if let t = pst(UInt(v)) { ss.append(t) } }
             if !ss.isEmpty { d["strs"] = ss }
-            if hnm(r).hasPrefix("il2cpp_runtime_invoke"), let m = i2n(x[0]) { d["method"] = m }
+            if hnm(r).hasPrefix("il2cpp_runtime_invoke") {
+                let tf = Cfg.sh.tcf.split(whereSeparator: { $0 == "," || $0 == " " }).map(String.init)
+                let ta = ixta(UnsafeRawPointer(bitPattern: UInt(x[0])), UnsafeRawPointer(bitPattern: UInt(x[1])), UnsafeMutablePointer<UnsafeMutableRawPointer?>(bitPattern: UInt(x[2])))
+                if !tf.isEmpty {
+                    let tc = (ta?["tcls"] as? String) ?? (ta?["mcls"] as? String) ?? ""
+                    if !tf.contains(where: { tc.contains($0) }) { continue }
+                }
+                if let m = i2n(x[0]) { d["method"] = m }
+                if let ta = ta { for (k, v) in ta { d[k as! String] = v } }
+            }
             if e.rd != 0 { d["retf"] = e.rd }
             sp[s, default: []].append(d)
             let al = x.prefix(4).map { Ut.hex(UInt($0)) }.joined(separator: ",")

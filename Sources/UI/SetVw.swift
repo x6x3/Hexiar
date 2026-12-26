@@ -52,6 +52,8 @@ final class StVC: Sub, UITextFieldDelegate {
         stk.addArrangedSubview(hdr("Output"))
         stk.addArrangedSubview(sgr("Format", "Dump file format", ["JSON", "Text"], s.fmt == .json ? 0 : 1) { [s] in s.fmt = $0 == 0 ? .json : .text })
         stk.addArrangedSubview(flr())
+        stk.addArrangedSubview(tfc("Invoke trace filter", "il2cpp_runtime_invoke target class, comma-separated", "e.g. Player_move_c", s.tcf) { [s] in s.tcf = $0 })
+        stk.addArrangedSubview(tfc("Snapshot classes", "Deep dump live instances of these classes", "e.g. Player_move_c", s.snc) { [s] in s.snc = $0 })
         stk.addArrangedSubview(hdr("Privacy"))
         stk.addArrangedSubview(swr("Hide on record", "Hide overlay during screen recording", s.hrc) { [s] in s.hrc = $0 })
         stk.addArrangedSubview(hdr("Export"))
@@ -182,6 +184,21 @@ final class StVC: Sub, UITextFieldDelegate {
         seg.setTitleTextAttributes([.foregroundColor: UIColor.white], for: .selected)
         seg.addAction(UIAction { _ in Hpt.tap(.soft); chg(seg.selectedSegmentIndex) }, for: .valueChanged)
         return card(ttl, sub, acy: seg, vert: true)
+    }
+    private func tfc(_ ttl: String, _ sub: String, _ ph: String, _ cur: String, _ set: @escaping (String) -> Void) -> UIView {
+        let tf = UITextField()
+        tf.text = cur
+        tf.attributedPlaceholder = NSAttributedString(string: ph, attributes: [.foregroundColor: Thm.ter])
+        tf.textColor = Thm.txt; tf.font = .monospacedSystemFont(ofSize: 13, weight: .regular)
+        tf.autocapitalizationType = .none; tf.autocorrectionType = .no
+        tf.returnKeyType = .done; tf.clearButtonMode = .whileEditing
+        tf.backgroundColor = UIColor(white: 1, alpha: 0.08)
+        tf.layer.cornerRadius = 10; tf.layer.cornerCurve = .continuous
+        tf.leftView = UIView(frame: CGRect(x: 0, y: 0, width: 10, height: 1)); tf.leftViewMode = .always
+        tf.heightAnchor.constraint(equalToConstant: 38).isActive = true
+        tf.delegate = self
+        tf.addAction(UIAction { _ in set(tf.text ?? "") }, for: .editingChanged)
+        return card(ttl, sub, acy: tf, vert: true)
     }
     private func flr() -> UIView {
         let tf = UITextField()

@@ -21,6 +21,8 @@ final class Panl: UIViewController {
         dynC = GCrd(icon: "record.circle", ttl: "Record", sub: "Live capture", chev: false)
         netC = GCrd(icon: "network", ttl: "Network", sub: "HTTP/S traffic")
         flxC = GCrd(icon: "scope", ttl: "FLEX", sub: "View inspector", chev: false)
+        let ilc = GCrd(icon: "cube.transparent", ttl: "IL2CPP Deep", sub: "Full classes, singletons, RPC, live objects")
+        ilc.otp = { [weak self] in self?.runI() }
         let cap = GCrd(icon: "viewfinder", ttl: "Capture", sub: "Everything on screen now")
         let srh = GCrd(icon: "magnifyingglass", ttl: "Search", sub: "Memory scanner")
         let brw = GCrd(icon: "folder.badge.gearshape", ttl: "Browse", sub: "App files")
@@ -52,7 +54,7 @@ final class Panl: UIViewController {
             self?.rcvC.isHidden = true
             self?.navigationController?.pushViewController(SvVC(), animated: true)
         }
-        let stk = UIStackView(arrangedSubviews: [rcvC, dump, dynC, netC, flxC, cap, srh, brw, svd, stg, stl])
+        let stk = UIStackView(arrangedSubviews: [rcvC, dump, ilc, dynC, netC, flxC, cap, srh, brw, svd, stg, stl])
         stk.axis = .vertical; stk.spacing = 0
         stk.setCustomSpacing(10, after: stg)
         stk.translatesAutoresizingMaskIntoConstraints = false
@@ -161,6 +163,15 @@ final class Panl: UIViewController {
             return (text, FlMg.sh.save(pfx: "static", cont: text, ext: fmt.ext))
         }
         vc.hint = ks.isEmpty ? nil : "Dumping " + Eng.sh.lbl(ks)
+        navigationController?.pushViewController(vc, animated: true)
+    }
+    func runI() {
+        let vc = DpVC(ttl: "IL2CPP Deep", aShr: true) {
+            let d = IlSn.dmp()
+            let text = Rndr.js(d)
+            return (text, FlMg.sh.save(pfx: "il2deep", cont: text, ext: "json"))
+        }
+        vc.hint = "Scanning IL2CPP"
         navigationController?.pushViewController(vc, animated: true)
     }
     func togR() {

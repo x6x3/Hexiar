@@ -27,7 +27,9 @@ final class IlWr {
 enum IlIn {
     static let key = ["libil2cpp", "GameAssembly", "UnityFramework"]
     static let sysA = ["mscorlib", "System", "Mono.", "UnityEngine", "Unity.", "netstandard", "Newtonsoft", "Facades", "I18N", "Boo."]
-    static let cap = 1500
+    static let cap = 100000
+    static let mxf = 4000
+    static let pri = ["Player", "Network", "Photon", "Weapon", "Camera", "Damage", "Game", "Bullet", "Fire", "Health"]
     static func imgs() -> [String] {
         var o = [String]()
         for i in 0..<_dyld_image_count() {
@@ -107,7 +109,7 @@ enum IlIn {
         let all = Cfg.sh.sysC
         let wr = IlWr(FlMg.sh.dir.appendingPathComponent("il2cpp_\(Ut.stp()).jsonl"))
         var nms = [String](), info = [[String: Any]](), cls = [[String: Any]]()
-        var tc = 0, dc = 0, tm = 0, tf = 0, tp = 0
+        var tc = 0, dc = 0, tm = 0, tf = 0, tp = 0, fc = 0
         for a in i2as() as? [[String: Any]] ?? [] {
             let n = a["name"] as? String ?? ""
             nms.append(n)
@@ -124,7 +126,7 @@ enum IlIn {
                         let fn = i2kn(k)
                         if !pfx.contains(where: { fn.hasPrefix($0) }) { return }
                     }
-                    guard let d = i2cd(k, bs) as? [String: Any] else { return }
+                    guard let d = ixcd(k, bs) as? [String: Any] else { return }
                     var e = d
                     e["assembly"] = n
                     dc += 1
@@ -133,7 +135,14 @@ enum IlIn {
                     tp += d["np"] as? Int ?? 0
                     if JSONSerialization.isValidJSONObject(e),
                        let x = try? JSONSerialization.data(withJSONObject: e, options: [.withoutEscapingSlashes]) { wr.add(x) }
-                    if cls.count < cap { cls.append(e) }
+                    let nn = d["name"] as? String ?? ""
+                    let fl = Self.pri.contains { nn.contains($0) } || (!pfx.isEmpty && hit)
+                    if fl && fc < Self.mxf {
+                        fc += 1
+                        cls.append(e)
+                    } else {
+                        cls.append(["name": nn, "namespace": d["namespace"] ?? "", "parent": d["parent"] ?? "", "assembly": n, "nf": d["nf"] ?? 0, "nm": d["nm"] ?? 0, "np": d["np"] ?? 0, "idx": true])
+                    }
                 }
             }
         }
@@ -146,7 +155,9 @@ enum IlIn {
         o["totalMethods"] = tm
         o["totalFields"] = tf
         o["totalProperties"] = tp
-        o["truncated"] = dc > cls.count
+        o["truncated"] = false
+        o["fullInFile"] = true
+        o["fullCount"] = fc
         o["scope"] = !pfx.isEmpty ? "filter" : (all ? "all" : "app")
         o["file"] = wr.path
         return o
