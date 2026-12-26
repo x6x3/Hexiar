@@ -107,6 +107,7 @@ final class DyRc {
         lock.unlock()
         Hk.act = true
         Aut.sh.beg()
+        DyAl.sh.beg()
         let cc = Int(objc_getClassList(nil, 0))
         bg.async { [weak self] in
             guard let self = self else { return }
@@ -224,6 +225,25 @@ final class DyRc {
             }
             let fmt = Cfg.sh.fmt
             let text = Rndr.rnd(dump, fmt: fmt)
+            if DyAl.sh.on {
+                let dir = Asv.sh.dir.appendingPathComponent("zip_\(Ut.stp())", isDirectory: true)
+                try? FileManager.default.removeItem(at: dir)
+                try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+                var fl = [(String, URL)]()
+                let ru = dir.appendingPathComponent("recording." + fmt.ext)
+                if (try? text.write(to: ru, atomically: true, encoding: .utf8)) != nil { fl.append(("recording." + fmt.ext, ru)) }
+                if !nl.isEmpty {
+                    let hu = dir.appendingPathComponent("network.har")
+                    if (try? Rndr.js(NLog.sh.har(nl)).write(to: hu, atomically: true, encoding: .utf8)) != nil { fl.append(("network.har", hu)) }
+                }
+                fl += DyAl.sh.end(dir)
+                let zu = FlMg.sh.dir.appendingPathComponent("hexiar_dump_\(Ut.stp(end)).zip")
+                let ok = Zp.mk(fl, to: zu)
+                try? FileManager.default.removeItem(at: dir)
+                if ok { Asv.sh.clr() }
+                DispatchQueue.main.async { cpl(ok ? zu : nil, String(text.prefix(200_000))) }
+                return
+            }
             let url = FlMg.sh.save(pfx: "recording", cont: text, ext: fmt.ext)
             if !nl.isEmpty { FlMg.sh.save(pfx: "network", cont: Rndr.js(NLog.sh.har(nl)), ext: "har") }
             if url != nil { Asv.sh.clr() }
@@ -244,13 +264,15 @@ final class DyRc {
         nj["socketTraffic"] = NtSk.pkt()
         au.put("network.json", nj, dir, &fl)
         au.put("network.har", NLog.sh.har(nl), dir, &fl)
+        let il = DyAl.sh.end(dir)
         var md = (dump["meta"] as? [String: Any]) ?? [:]
         md["engines"] = Eng.sh.eng()
         md["networkRequests"] = net.count
         md["toolVersion"] = Cfg.ver
         let r = au.fin(dir, md, apd, end)
         fl += r.files
-        let ord = ["recording.json", "network.json", "network.har", "static.json", "trace.json", "frequency.json", "hp_analysis.json", "gold_analysis.json",
+        fl += il
+        let ord = ["recording.json", "network.json", "network.har", "static.json", "summary.json", "methods.jsonl", "fields.jsonl", "pointers.json", "rpc.json", "graph.json", "deobf.json", "deobf_conf.json", "dump.txt", "profile.json", "trace.json", "frequency.json", "hp_analysis.json", "gold_analysis.json",
                    "cooldown_analysis.json", "position_analysis.json", "pointer_tree.json", "memory_watches.json", "summary.txt", "metadata.json"]
         fl.sort { (ord.firstIndex(of: $0.0) ?? 99) < (ord.firstIndex(of: $1.0) ?? 99) }
         let zu = FlMg.sh.dir.appendingPathComponent("hexiar_dump_\(Ut.stp(end)).zip")

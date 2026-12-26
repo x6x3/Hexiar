@@ -7,9 +7,6 @@ final class Panl: UIViewController {
     private let rBtn = PBtn()
     private let nBtn = PBtn()
     private let fBtn = PBtn()
-    private let lBtn = PBtn()
-    private var lvC: GCrd!
-    private var lTm: Timer?
     private var flxC: GCrd!
     private var rcvC: GCrd!
     private var uTmr: Timer?
@@ -21,17 +18,11 @@ final class Panl: UIViewController {
         title = "Hexiar"
         let dump = GCrd(icon: "doc.text.magnifyingglass", ttl: "Dump", sub: "Snapshot of all classes and methods")
         dmpC = dump
-        dynC = GCrd(icon: "record.circle", ttl: "Record", sub: "Live capture", chev: false)
+        dynC = GCrd(icon: "record.circle", ttl: "Dynamic Dump", sub: "Full live analysis to one zip", chev: false)
         netC = GCrd(icon: "network", ttl: "Network", sub: "HTTP/S traffic")
         flxC = GCrd(icon: "scope", ttl: "FLEX", sub: "View inspector", chev: false)
         let ilc = GCrd(icon: "cube.transparent", ttl: "IL2CPP Deep", sub: "Full classes, singletons, RPC, live objects")
         ilc.otp = { [weak self] in self?.runI() }
-        let lab = GCrd(icon: "wrench.and.screwdriver", ttl: "IL2CPP Lab", sub: "Trace, watch, walk, analyze")
-        lab.otp = { [weak self] in self?.navigationController?.pushViewController(IlLb(), animated: true) }
-        lvC = GCrd(icon: "waveform.path.ecg", ttl: "IL2CPP Live", sub: "Tap to set classes", chev: false)
-        lvC.acc.addArrangedSubview(lBtn)
-        lBtn.addTarget(self, action: #selector(lTap), for: .touchUpInside)
-        lvC.otp = { [weak self] in self?.lFlt() }
         let cap = GCrd(icon: "viewfinder", ttl: "Capture", sub: "Everything on screen now")
         let srh = GCrd(icon: "magnifyingglass", ttl: "Search", sub: "Memory scanner")
         let brw = GCrd(icon: "folder.badge.gearshape", ttl: "Browse", sub: "App files")
@@ -63,7 +54,7 @@ final class Panl: UIViewController {
             self?.rcvC.isHidden = true
             self?.navigationController?.pushViewController(SvVC(), animated: true)
         }
-        let stk = UIStackView(arrangedSubviews: [rcvC, dump, ilc, lab, lvC, dynC, netC, flxC, cap, srh, brw, svd, stg, stl])
+        let stk = UIStackView(arrangedSubviews: [rcvC, dump, ilc, dynC, netC, flxC, cap, srh, brw, svd, stg, stl])
         stk.axis = .vertical; stk.spacing = 0
         stk.setCustomSpacing(10, after: stg)
         stk.translatesAutoresizingMaskIntoConstraints = false
@@ -125,30 +116,7 @@ final class Panl: UIViewController {
         rfs()
         if Flex.sh.on { OvMg.sh.root?.cls() }
     }
-    @objc private func lTap() {
-        Hpt.tap()
-        if IlLv.sh.on { _ = IlLv.sh.stp(); Hpt.suc() } else { IlLv.sh.sta() }
-        rfs()
-    }
-    private func lFlt() {
-        let a = UIAlertController(title: "Classes", message: "Comma separated", preferredStyle: .alert)
-        a.addTextField { $0.text = Cfg.sh.snc }
-        a.addAction(UIAlertAction(title: "Save", style: .default) { _ in Cfg.sh.snc = a.textFields?.first?.text ?? "" })
-        a.addAction(UIAlertAction(title: IlLv.sh.lt ? "Mode: Light" : "Mode: Full", style: .default) { [weak self] _ in
-            IlLv.sh.lt.toggle()
-            self?.rfs()
-        })
-        a.addAction(UIAlertAction(title: "Cancel", style: .cancel))
-        present(a, animated: true)
-    }
     @objc private func rfs() {
-        lBtn.kind = IlLv.sh.on ? .stop : .play
-        lTm?.invalidate(); lTm = nil
-        if IlLv.sh.on {
-            lTm = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
-                self?.lvC.sLbl.text = "\(IlLv.sh.chg) changes  \(String(format: "%.1f", IlLv.sh.cps))/s  \(Int(IlLv.sh.dur))s  \(Ut.mem() / 1_048_576) MB"
-            }
-        } else { lvC.sLbl.text = (IlLv.sh.lt ? "Light  " : "Full  ") + "Classes: " + Cfg.sh.snc }
         fBtn.kind = Flex.sh.on ? .pause : .play
         flxC.sLbl.text = Flex.sh.on ? "Tap any view" : "View inspector"
         let rec = DyRc.sh.isr
@@ -175,7 +143,7 @@ final class Panl: UIViewController {
             if Aut.sh.isOn {
                 let k = Aut.sh.cnt()
                 t += "\nHP \(k.hp)  Gold \(k.go)  CD \(k.cd)  Ent \(k.en)"
-                dynC.sLbl.text = "Tracing \(k.hp + k.go + k.cd) found"
+                dynC.sLbl.text = DyAl.sh.act ? DyAl.sh.st : "Tracing \(k.hp + k.go + k.cd) found"
             } else if !Cfg.sh.asv { dynC.sLbl.text = "Tap stop to export" }
             else if let a = Asv.sh.ago { dynC.sLbl.text = "Saved \(Int(a))s ago" }
             else { dynC.sLbl.text = "Auto-save pending" }

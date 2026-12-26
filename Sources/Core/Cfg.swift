@@ -5,7 +5,7 @@ enum Fmt: String {
 }
 final class Cfg {
     static let sh = Cfg()
-    static let ver = "1.4"
+    static let ver = "1.5"
     private let d = UserDefaults.standard
     private func k(_ s: String) -> String { "Hexiar." + s }
     var aRec: Bool {
@@ -127,8 +127,18 @@ final class Cfg {
         get { d.stringArray(forKey: k("bookmarks")) ?? [] }
         set { d.set(newValue, forKey: k("bookmarks")) }
     }
+    private func fg(_ n: String, _ df: Bool) -> Bool { (d.object(forKey: k(n)) as? Bool) ?? df }
+    var dMt: Bool { get { fg("dMt", true) } set { d.set(newValue, forKey: k("dMt")) } }
+    var dFw: Bool { get { fg("dFw", true) } set { d.set(newValue, forKey: k("dFw")) } }
+    var dPw: Bool { get { fg("dPw", true) } set { d.set(newValue, forKey: k("dPw")) } }
+    var dRp: Bool { get { fg("dRp", true) } set { d.set(newValue, forKey: k("dRp")) } }
+    var dLr: Bool { get { fg("dLr", true) } set { d.set(newValue, forKey: k("dLr")) } }
+    var dDo: Bool { get { fg("dDo", true) } set { d.set(newValue, forKey: k("dDo")) } }
+    var dCg: Bool { get { fg("dCg", true) } set { d.set(newValue, forKey: k("dCg")) } }
+    var dHg: Bool { get { fg("dHg", false) } set { d.set(newValue, forKey: k("dHg")) } }
+    var dRd: Bool { get { fg("dRd", true) } set { d.set(newValue, forKey: k("dRd")) } }
     func rst() {
-        for x in ["autoStart", "interval", "filter", "network", "proxy", "system", "format", "hook", "deep", "hookCap", "full", "jsHook", "socket", "autoSave", "autoSaveSec", "lite", "autoTrace", "autoStatic", "autoHook", "hideRec", "pnlW", "pnlH", "localPath", "trackAll", "methCls", "methMax", "methRate", "hookInvoke", "accessors", "bookmarks"] { d.removeObject(forKey: k(x)) }
+        for x in ["autoStart", "interval", "filter", "network", "proxy", "system", "format", "hook", "deep", "hookCap", "full", "jsHook", "socket", "autoSave", "autoSaveSec", "lite", "autoTrace", "autoStatic", "autoHook", "hideRec", "pnlW", "pnlH", "localPath", "trackAll", "methCls", "methMax", "methRate", "hookInvoke", "accessors", "bookmarks", "dMt", "dFw", "dPw", "dRp", "dLr", "dDo", "dCg", "dHg", "dRd"] { d.removeObject(forKey: k(x)) }
     }
     var hrc: Bool {
         get { d.bool(forKey: k("hideRec")) }
