@@ -1,7 +1,7 @@
 #ifndef TRB_H
 #define TRB_H
 #include <stdint.h>
-#define TR_NH 64
+#define TR_NH 192
 #define TR_NB 600
 typedef struct {
     uint64_t seq, ts, dur, tid, ret, lr;
@@ -23,6 +23,8 @@ typedef struct {
 uint64_t trn(void);
 int trh_add(uint64_t tgt, int ty);
 void trh_on(int s, int on);
+void trh_flt(int s, int lf, uint32_t cap);
+void trh_loc(const uint64_t *a, uint32_t n);
 uint64_t trh_cnt(int s);
 uint32_t trh_bk(int s, uint32_t *out, int max);
 uint64_t trh_drp(void);

@@ -13,48 +13,43 @@ enum IlSn {
         let th = i2at()
         defer { i2dt(th) }
         let bs = i2bs()
-        var all = [(String, UnsafeRawPointer)]()
-        var known = Set<UInt>()
+        IlPf.sh.rst()
+        var kn = 0
         for a in i2as() as? [[String: Any]] ?? [] {
-            let n = a["name"] as? String ?? ""
-            guard let pn = a["img"] as? NSNumber, let im = UnsafeRawPointer(bitPattern: UInt(truncating: pn)) else { continue }
-            let cc = i2ic(im)
-            for i in 0..<cc {
-                guard let k = i2ik(im, i) else { continue }
-                known.insert(UInt(bitPattern: k))
-                if !IlIn.sys(n) { all.append((n, k)) }
-            }
+            if let pn = a["img"] as? NSNumber, let im = UnsafeRawPointer(bitPattern: UInt(truncating: pn)) { kn += i2ic(im) }
         }
-        o["classCount"] = known.count
+        let all = IlCx.sh.lst()
+        o["classCount"] = kn
         o["appClassCount"] = all.count
         let ts = tgs()
         var tk = [(String, UnsafeRawPointer)]()
-        for t in ts {
-            for (_, k) in all where i2kn(k) == t { tk.append((t, k)); break }
-        }
+        for t in ts { if let e = IlCx.sh.ent(t) { tk.append((t, e.k)) } }
         var fullC = [[String: Any]]()
-        for (_, k) in tk { if let d = ixcd(k, bs) as? [String: Any] { fullC.append(d) } }
+        IlPf.sh.tm("targets") { for (_, k) in tk { if let d = ixcd(k, bs) as? [String: Any] { fullC.append(d) } } }
         o["targets"] = ts
         o["targetsFound"] = tk.map { $0.0 }
         o["targetClasses"] = fullC
         let ks = Set<AnyHashable>()
         var sng = [[String: Any]]()
         let en = tk.map { $0.1 }
-        for (_, k) in all {
-            let nn = i2kn(k)
-            let want = en.contains(k) || Cfg.sh.fPfx.contains { nn.hasPrefix($0) } || IlIn.pri.contains { nn.contains($0) }
-            if !want { continue }
-            autoreleasepool {
-                for e in ixsg(k, ks) { if let d = e as? [String: Any] { sng.append(d) } }
+        let pf = Cfg.sh.fPfx
+        IlPf.sh.tm("statics") {
+            for e in all {
+                let k = e.k
+                let want = en.contains(k) || pf.contains { e.fu.hasPrefix($0) } || IlIn.pri.contains { e.fu.contains($0) }
+                if !want { continue }
+                autoreleasepool {
+                    for x in ixsg(k, ks) { if let d = x as? [String: Any] { sng.append(d) } }
+                }
+                if sng.count > 4000 { break }
             }
-            if sng.count > 4000 { break }
         }
         o["statics"] = sng
         o["singletons"] = sng.filter { ($0["singleton"] as? Bool) == true }
-        let rp = Ut.onM { () -> [String: Any] in ixrp(20) as? [String: Any] ?? [:] }
+        let rp = IlPf.sh.tm("rpc") { Ut.onM { () -> [String: Any] in ixrp(20) as? [String: Any] ?? [:] } }
         o["photon"] = rp
         var sn = [[String: Any]]()
-        Ut.onM {
+        IlPf.sh.tm("snap") { Ut.onM {
             for (nm, k) in tk  {
                 let ins = ixfi(k, 24)
                 var ds = [[String: Any]]()
@@ -77,8 +72,9 @@ enum IlSn {
                 e["hierarchy"] = hr
                 sn.append(e)
             }
-        }
+        } }
         o["snapshots"] = sn
+        o["profile"] = IlPf.sh.rep()
         o["ready"] = true
         return o
     }

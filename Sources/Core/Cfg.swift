@@ -5,7 +5,7 @@ enum Fmt: String {
 }
 final class Cfg {
     static let sh = Cfg()
-    static let ver = "1.3.3"
+    static let ver = "1.4"
     private let d = UserDefaults.standard
     private func k(_ s: String) -> String { "Hexiar." + s }
     var aRec: Bool {
@@ -95,8 +95,40 @@ final class Cfg {
         get { (d.object(forKey: k("autoHook")) as? Bool) ?? true }
         set { d.set(newValue, forKey: k("autoHook")) }
     }
+    var lcp: String {
+        get { d.string(forKey: k("localPath")) ?? "WeaponManager.myPlayerMoveC" }
+        set { d.set(newValue, forKey: k("localPath")) }
+    }
+    var ila: Bool {
+        get { d.bool(forKey: k("trackAll")) }
+        set { d.set(newValue, forKey: k("trackAll")) }
+    }
+    var tcm: String {
+        get { d.string(forKey: k("methCls")) ?? "Player_move_c,WeaponSounds,WeaponManager,PlayerDamageable" }
+        set { d.set(newValue, forKey: k("methCls")) }
+    }
+    var tmx: Int {
+        get { let v = d.integer(forKey: k("methMax")); return v > 0 ? v : 120 }
+        set { d.set(max(1, min(190, newValue)), forKey: k("methMax")) }
+    }
+    var tcp: Int {
+        get { let v = d.integer(forKey: k("methRate")); return v > 0 ? v : 400 }
+        set { d.set(max(10, newValue), forKey: k("methRate")) }
+    }
+    var rin: Bool {
+        get { d.bool(forKey: k("hookInvoke")) }
+        set { d.set(newValue, forKey: k("hookInvoke")) }
+    }
+    var tga: Bool {
+        get { d.bool(forKey: k("accessors")) }
+        set { d.set(newValue, forKey: k("accessors")) }
+    }
+    var bkm: [String] {
+        get { d.stringArray(forKey: k("bookmarks")) ?? [] }
+        set { d.set(newValue, forKey: k("bookmarks")) }
+    }
     func rst() {
-        for x in ["autoStart", "interval", "filter", "network", "proxy", "system", "format", "hook", "deep", "hookCap", "full", "jsHook", "socket", "autoSave", "autoSaveSec", "lite", "autoTrace", "autoStatic", "autoHook", "hideRec", "pnlW", "pnlH"] { d.removeObject(forKey: k(x)) }
+        for x in ["autoStart", "interval", "filter", "network", "proxy", "system", "format", "hook", "deep", "hookCap", "full", "jsHook", "socket", "autoSave", "autoSaveSec", "lite", "autoTrace", "autoStatic", "autoHook", "hideRec", "pnlW", "pnlH", "localPath", "trackAll", "methCls", "methMax", "methRate", "hookInvoke", "accessors", "bookmarks"] { d.removeObject(forKey: k(x)) }
     }
     var hrc: Bool {
         get { d.bool(forKey: k("hideRec")) }

@@ -26,6 +26,8 @@ final class Panl: UIViewController {
         flxC = GCrd(icon: "scope", ttl: "FLEX", sub: "View inspector", chev: false)
         let ilc = GCrd(icon: "cube.transparent", ttl: "IL2CPP Deep", sub: "Full classes, singletons, RPC, live objects")
         ilc.otp = { [weak self] in self?.runI() }
+        let lab = GCrd(icon: "wrench.and.screwdriver", ttl: "IL2CPP Lab", sub: "Trace, watch, walk, analyze")
+        lab.otp = { [weak self] in self?.navigationController?.pushViewController(IlLb(), animated: true) }
         lvC = GCrd(icon: "waveform.path.ecg", ttl: "IL2CPP Live", sub: "Tap to set classes", chev: false)
         lvC.acc.addArrangedSubview(lBtn)
         lBtn.addTarget(self, action: #selector(lTap), for: .touchUpInside)
@@ -61,7 +63,7 @@ final class Panl: UIViewController {
             self?.rcvC.isHidden = true
             self?.navigationController?.pushViewController(SvVC(), animated: true)
         }
-        let stk = UIStackView(arrangedSubviews: [rcvC, dump, ilc, lvC, dynC, netC, flxC, cap, srh, brw, svd, stg, stl])
+        let stk = UIStackView(arrangedSubviews: [rcvC, dump, ilc, lab, lvC, dynC, netC, flxC, cap, srh, brw, svd, stg, stl])
         stk.axis = .vertical; stk.spacing = 0
         stk.setCustomSpacing(10, after: stg)
         stk.translatesAutoresizingMaskIntoConstraints = false
@@ -144,7 +146,7 @@ final class Panl: UIViewController {
         lTm?.invalidate(); lTm = nil
         if IlLv.sh.on {
             lTm = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
-                self?.lvC.sLbl.text = "\(IlLv.sh.chg) changes  \(Int(IlLv.sh.dur))s"
+                self?.lvC.sLbl.text = "\(IlLv.sh.chg) changes  \(String(format: "%.1f", IlLv.sh.cps))/s  \(Int(IlLv.sh.dur))s  \(Ut.mem() / 1_048_576) MB"
             }
         } else { lvC.sLbl.text = (IlLv.sh.lt ? "Light  " : "Full  ") + "Classes: " + Cfg.sh.snc }
         fBtn.kind = Flex.sh.on ? .pause : .play

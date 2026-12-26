@@ -3,6 +3,7 @@ import MachO
 final class IlWr {
     private let h: FileHandle?
     private var buf = Data()
+    private let lk = NSLock()
     let path: String
     init(_ u: URL) {
         path = u.path
@@ -10,18 +11,23 @@ final class IlWr {
         h = try? FileHandle(forWritingTo: u)
     }
     func add(_ d: Data) {
+        lk.lock()
         buf.append(d)
         buf.append(10)
-        if buf.count > 1_048_576 { fsh() }
+        if buf.count > 1_048_576 { fl() }
+        lk.unlock()
     }
-    func fsh() {
+    private func fl() {
         if buf.isEmpty { return }
         try? h?.write(contentsOf: buf)
         buf.removeAll(keepingCapacity: true)
     }
+    func fsh() { lk.lock(); fl(); lk.unlock() }
     func end() {
-        fsh()
+        lk.lock()
+        fl()
         try? h?.close()
+        lk.unlock()
     }
 }
 enum IlIn {

@@ -31,6 +31,7 @@ final class IlLv {
         set { UserDefaults.standard.set(newValue, forKey: "ilLight") }
     }
     private var t0 = Date()
+    var wrr: IlWr? { wr }
     private var tm: DispatchSourceTimer?
     private var fm: DispatchSourceTimer?
     private let q = DispatchQueue(label: "il.lv", qos: .utility)
@@ -42,13 +43,16 @@ final class IlLv {
     private var lgt = true
     private var nw: [(String, UInt)]?
     private let lk = NSLock()
-    var dur: TimeInterval { on ? Date().timeIntervalSince(t0) : 0 }
+    var dur: TimeInterval { on ? Clk.now : 0 }
+    var cps: Double { on ? Double(chg) / max(Clk.now, 0.5) : 0 }
     func sta() {
         guard !on, ixld(), i2dm() != nil else { return }
         on = true
         chg = 0; tk = 0
         lgt = lt
         t0 = Date()
+        if !IlTc.sh.on { Clk.rst() }
+        IlLc.sh.beg()
         sts.removeAll(); ob.removeAll(); ks.removeAll(); nw = nil
         wr = IlWr(FlMg.sh.dir.appendingPathComponent("il2live_\(Ut.stp()).jsonl"))
         let f = DispatchSource.makeTimerSource(queue: .main)
@@ -64,23 +68,23 @@ final class IlLv {
         tm = h
         NotificationCenter.default.post(name: .rcc, object: nil)
     }
+    func rfn() { fnd() }
     private func fnd() {
         guard on else { return }
         if ks.isEmpty {
-            var all = [(String, UnsafeRawPointer)]()
-            for a in i2as() as? [[String: Any]] ?? [] {
-                let n = a["name"] as? String ?? ""
-                guard !IlIn.sys(n), let pn = a["img"] as? NSNumber, let im = UnsafeRawPointer(bitPattern: UInt(truncating: pn)) else { continue }
-                let cc = i2ic(im)
-                for i in 0..<cc { if let k = i2ik(im, i) { all.append((i2kn(k), k)) } }
-            }
             var o = [(String, UnsafeRawPointer)]()
-            for t in IlSn.tgs() { if let e = all.first(where: { $0.0 == t }) { o.append(e) } }
+            for t in IlSn.tgs() { if let e = IlCx.sh.ent(t) { o.append((t, e.k)) } }
             ks = o
         }
         var o = [(String, UInt)]()
+        let lo = !Cfg.sh.ila && IlLc.sh.adr != 0
+        let rs = IlLc.sh.rs
         for (n, k) in ks {
-            for p in ixfi(k, 12) { if let x = p as? NSNumber { o.append((n, UInt(truncating: x))) } }
+            let ps = ixfi(k, lo ? 24 : 12).compactMap { ($0 as? NSNumber).map { UInt(truncating: $0) } }
+            if !lo { for a in ps { o.append((n, a)) }; continue }
+            if n == IlLc.sh.cn.split(separator: ".").last.map(String.init) { o.append((n, IlLc.sh.adr)); continue }
+            let hit = ps.filter { rs.contains($0) }
+            for a in (hit.isEmpty ? Array(ps.prefix(1)) : hit) { o.append((n, a)) }
         }
         lk.lock(); nw = o; lk.unlock()
     }
@@ -109,7 +113,9 @@ final class IlLv {
             chg += 1
             z.n += 1
             if let x = Double(s), let y = Double(p) { if x > y { z.up += 1 } else { z.dn += 1 } }
-            let e: [String: Any] = ["t": el, "c": o.cn, "o": String(format: "0x%lx", o.a), "f": k, "a": p, "b": s]
+            let ms = IlTc.sh.fch(o.cn, k, ty, p, s, trn())
+            var e: [String: Any] = ["t": el, "k": "f", "c": o.cn, "o": String(format: "0x%lx", o.a), "f": k, "a": p, "b": s]
+            if !ms.isEmpty { e["m"] = ms }
             if let x = try? JSONSerialization.data(withJSONObject: e, options: [.withoutEscapingSlashes]) { wr?.add(x) }
         }
         sts[sk] = z
@@ -164,7 +170,7 @@ final class IlLv {
             let ex = Set(ob.map { $0.a })
             for (c, a) in n where !ex.contains(a) { ob.append(Ob(a, c)) }
         }
-        let el = (Date().timeIntervalSince(t0) * 1000).rounded() / 1000
+        let el = Clk.now
         let wl = lgt ? 20 : 100
         var buf = [UInt8](repeating: 0, count: 16384)
         for o in ob {
@@ -236,10 +242,13 @@ final class IlLv {
             if !lb.isEmpty, r != "static", nm.unicodeScalars.contains(where: { $0.value > 127 }) { dm[p[0], default: [:]][p[1]] = lb }
         }
         var old = IlLv.map()
-        for (c, m) in dm { old[c, default: [:]].merge(m) { $1 } }
+        for (c, m) in dm {
+            for (f, l) in m where IlDo.put(c, f, l, 0.6 + min(0.3, Double(sts[c + "|" + f]?.n ?? 0) / 300), "live") { old[c, default: [:]][f] = l }
+        }
         if let x = try? JSONSerialization.data(withJSONObject: old, options: [.prettyPrinted, .sortedKeys]) {
             try? x.write(to: FlMg.sh.dir.appendingPathComponent("deobfuscation_map.json"))
         }
+        IlDo.sav()
         let s: [String: Any] = ["dur": du, "chg": chg, "ticks": tk, "top": Array(rk.prefix(60)), "map": dm, "file": wr?.path ?? ""]
         if let x = try? JSONSerialization.data(withJSONObject: s, options: [.prettyPrinted, .withoutEscapingSlashes]) {
             try? x.write(to: FlMg.sh.dir.appendingPathComponent("il2live_sum_\(Ut.stp()).json"))

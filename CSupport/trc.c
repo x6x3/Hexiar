@@ -30,6 +30,10 @@ static int trr(const void *a, void *o, size_t n) {
 }
 struct trh {
     volatile int on;
+    volatile int lf;
+    volatile u32 cap;
+    volatile u64 sec;
+    u32 sc;
     int ty;
     u64 tgt;
     void *orig;
@@ -43,6 +47,8 @@ static _Atomic u64 trD;
 static _Atomic u64 trP;
 static volatile u64 trS, trC;
 static u64 trT;
+static u64 trL[64];
+static volatile u32 trN;
 #define SIG void *a0, void *a1, void *a2, void *a3, void *a4, void *a5, void *a6, void *a7, double f0, double f1, double f2, double f3, double f4, double f5, double f6, double f7
 #define CAL a0, a1, a2, a3, a4, a5, a6, a7, f0, f1, f2, f3, f4, f5, f6, f7
 static u32 trp(int n, u64 *t0) {
@@ -84,12 +90,26 @@ static void tre(int n, u64 t0, u32 sm, void *a0, void *a1, void *a2, void *a3, v
     e->lr = e->bt[0];
     e->seq = i + 1;
 }
+static int trg(struct trh *h, void *a0) {
+    if (h->lf) {
+        u32 n = trN > 64 ? 64 : trN;
+        int f = 0;
+        for (u32 i = 0; i < n; i++) if (trL[i] == (u64)a0) { f = 1; break; }
+        if (!f) return 0;
+    }
+    if (h->cap) {
+        u64 s = trn() / 1000000000ull;
+        if (s != h->sec) { h->sec = s; h->sc = 0; }
+        if (++h->sc > h->cap) { h->on = 0; return 0; }
+    }
+    return 1;
+}
 static __attribute__((noinline)) u64 tci(int n, SIG, void **fp) {
     struct trh *h = &trH[n];
     typedef u64 (*F)(SIG);
     F o = (F)h->orig;
     if (!o) return 0;
-    if (!h->on) return o(CAL);
+    if (!h->on || !trg(h, a0)) return o(CAL);
     u64 t0;
     u32 sm = trp(n, &t0);
     u64 r = o(CAL);
@@ -101,7 +121,7 @@ static __attribute__((noinline)) double tcf(int n, SIG, void **fp) {
     typedef double (*F)(SIG);
     F o = (F)h->orig;
     if (!o) return 0;
-    if (!h->on) return o(CAL);
+    if (!h->on || !trg(h, a0)) return o(CAL);
     u64 t0;
     u32 sm = trp(n, &t0);
     double r = o(CAL);
@@ -177,8 +197,136 @@ SL(60)
 SL(61)
 SL(62)
 SL(63)
-static void *trI[TR_NH] = {hi0,hi1,hi2,hi3,hi4,hi5,hi6,hi7,hi8,hi9,hi10,hi11,hi12,hi13,hi14,hi15,hi16,hi17,hi18,hi19,hi20,hi21,hi22,hi23,hi24,hi25,hi26,hi27,hi28,hi29,hi30,hi31,hi32,hi33,hi34,hi35,hi36,hi37,hi38,hi39,hi40,hi41,hi42,hi43,hi44,hi45,hi46,hi47,hi48,hi49,hi50,hi51,hi52,hi53,hi54,hi55,hi56,hi57,hi58,hi59,hi60,hi61,hi62,hi63};
-static void *trF[TR_NH] = {hf0,hf1,hf2,hf3,hf4,hf5,hf6,hf7,hf8,hf9,hf10,hf11,hf12,hf13,hf14,hf15,hf16,hf17,hf18,hf19,hf20,hf21,hf22,hf23,hf24,hf25,hf26,hf27,hf28,hf29,hf30,hf31,hf32,hf33,hf34,hf35,hf36,hf37,hf38,hf39,hf40,hf41,hf42,hf43,hf44,hf45,hf46,hf47,hf48,hf49,hf50,hf51,hf52,hf53,hf54,hf55,hf56,hf57,hf58,hf59,hf60,hf61,hf62,hf63};
+SL(64)
+SL(65)
+SL(66)
+SL(67)
+SL(68)
+SL(69)
+SL(70)
+SL(71)
+SL(72)
+SL(73)
+SL(74)
+SL(75)
+SL(76)
+SL(77)
+SL(78)
+SL(79)
+SL(80)
+SL(81)
+SL(82)
+SL(83)
+SL(84)
+SL(85)
+SL(86)
+SL(87)
+SL(88)
+SL(89)
+SL(90)
+SL(91)
+SL(92)
+SL(93)
+SL(94)
+SL(95)
+SL(96)
+SL(97)
+SL(98)
+SL(99)
+SL(100)
+SL(101)
+SL(102)
+SL(103)
+SL(104)
+SL(105)
+SL(106)
+SL(107)
+SL(108)
+SL(109)
+SL(110)
+SL(111)
+SL(112)
+SL(113)
+SL(114)
+SL(115)
+SL(116)
+SL(117)
+SL(118)
+SL(119)
+SL(120)
+SL(121)
+SL(122)
+SL(123)
+SL(124)
+SL(125)
+SL(126)
+SL(127)
+SL(128)
+SL(129)
+SL(130)
+SL(131)
+SL(132)
+SL(133)
+SL(134)
+SL(135)
+SL(136)
+SL(137)
+SL(138)
+SL(139)
+SL(140)
+SL(141)
+SL(142)
+SL(143)
+SL(144)
+SL(145)
+SL(146)
+SL(147)
+SL(148)
+SL(149)
+SL(150)
+SL(151)
+SL(152)
+SL(153)
+SL(154)
+SL(155)
+SL(156)
+SL(157)
+SL(158)
+SL(159)
+SL(160)
+SL(161)
+SL(162)
+SL(163)
+SL(164)
+SL(165)
+SL(166)
+SL(167)
+SL(168)
+SL(169)
+SL(170)
+SL(171)
+SL(172)
+SL(173)
+SL(174)
+SL(175)
+SL(176)
+SL(177)
+SL(178)
+SL(179)
+SL(180)
+SL(181)
+SL(182)
+SL(183)
+SL(184)
+SL(185)
+SL(186)
+SL(187)
+SL(188)
+SL(189)
+SL(190)
+SL(191)
+static void *trI[TR_NH] = {hi0,hi1,hi2,hi3,hi4,hi5,hi6,hi7,hi8,hi9,hi10,hi11,hi12,hi13,hi14,hi15,hi16,hi17,hi18,hi19,hi20,hi21,hi22,hi23,hi24,hi25,hi26,hi27,hi28,hi29,hi30,hi31,hi32,hi33,hi34,hi35,hi36,hi37,hi38,hi39,hi40,hi41,hi42,hi43,hi44,hi45,hi46,hi47,hi48,hi49,hi50,hi51,hi52,hi53,hi54,hi55,hi56,hi57,hi58,hi59,hi60,hi61,hi62,hi63,hi64,hi65,hi66,hi67,hi68,hi69,hi70,hi71,hi72,hi73,hi74,hi75,hi76,hi77,hi78,hi79,hi80,hi81,hi82,hi83,hi84,hi85,hi86,hi87,hi88,hi89,hi90,hi91,hi92,hi93,hi94,hi95,hi96,hi97,hi98,hi99,hi100,hi101,hi102,hi103,hi104,hi105,hi106,hi107,hi108,hi109,hi110,hi111,hi112,hi113,hi114,hi115,hi116,hi117,hi118,hi119,hi120,hi121,hi122,hi123,hi124,hi125,hi126,hi127,hi128,hi129,hi130,hi131,hi132,hi133,hi134,hi135,hi136,hi137,hi138,hi139,hi140,hi141,hi142,hi143,hi144,hi145,hi146,hi147,hi148,hi149,hi150,hi151,hi152,hi153,hi154,hi155,hi156,hi157,hi158,hi159,hi160,hi161,hi162,hi163,hi164,hi165,hi166,hi167,hi168,hi169,hi170,hi171,hi172,hi173,hi174,hi175,hi176,hi177,hi178,hi179,hi180,hi181,hi182,hi183,hi184,hi185,hi186,hi187,hi188,hi189,hi190,hi191};
+static void *trF[TR_NH] = {hf0,hf1,hf2,hf3,hf4,hf5,hf6,hf7,hf8,hf9,hf10,hf11,hf12,hf13,hf14,hf15,hf16,hf17,hf18,hf19,hf20,hf21,hf22,hf23,hf24,hf25,hf26,hf27,hf28,hf29,hf30,hf31,hf32,hf33,hf34,hf35,hf36,hf37,hf38,hf39,hf40,hf41,hf42,hf43,hf44,hf45,hf46,hf47,hf48,hf49,hf50,hf51,hf52,hf53,hf54,hf55,hf56,hf57,hf58,hf59,hf60,hf61,hf62,hf63,hf64,hf65,hf66,hf67,hf68,hf69,hf70,hf71,hf72,hf73,hf74,hf75,hf76,hf77,hf78,hf79,hf80,hf81,hf82,hf83,hf84,hf85,hf86,hf87,hf88,hf89,hf90,hf91,hf92,hf93,hf94,hf95,hf96,hf97,hf98,hf99,hf100,hf101,hf102,hf103,hf104,hf105,hf106,hf107,hf108,hf109,hf110,hf111,hf112,hf113,hf114,hf115,hf116,hf117,hf118,hf119,hf120,hf121,hf122,hf123,hf124,hf125,hf126,hf127,hf128,hf129,hf130,hf131,hf132,hf133,hf134,hf135,hf136,hf137,hf138,hf139,hf140,hf141,hf142,hf143,hf144,hf145,hf146,hf147,hf148,hf149,hf150,hf151,hf152,hf153,hf154,hf155,hf156,hf157,hf158,hf159,hf160,hf161,hf162,hf163,hf164,hf165,hf166,hf167,hf168,hf169,hf170,hf171,hf172,hf173,hf174,hf175,hf176,hf177,hf178,hf179,hf180,hf181,hf182,hf183,hf184,hf185,hf186,hf187,hf188,hf189,hf190,hf191};
 typedef void (*mshk)(void *, void *, void **);
 int trh_add(u64 tgt, int ty) {
     static mshk ms;
@@ -198,6 +346,18 @@ int trh_add(u64 tgt, int ty) {
         return i;
     }
     return -1;
+}
+void trh_flt(int s, int lf, u32 cap) {
+    if (s < 0 || s >= TR_NH) return;
+    trH[s].lf = lf;
+    trH[s].cap = cap;
+    trH[s].sc = 0;
+}
+void trh_loc(const u64 *a, u32 n) {
+    if (n > 64) n = 64;
+    trN = 0;
+    for (u32 i = 0; i < n; i++) trL[i] = a[i];
+    trN = n;
 }
 void trh_on(int s, int on) { if (s >= 0 && s < TR_NH) trH[s].on = on; }
 u64 trh_cnt(int s) { return s >= 0 && s < TR_NH ? atomic_load(&trH[s].cnt) : 0; }
