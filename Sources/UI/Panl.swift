@@ -132,6 +132,10 @@ final class Panl: UIViewController {
         let a = UIAlertController(title: "Classes", message: "Comma separated", preferredStyle: .alert)
         a.addTextField { $0.text = Cfg.sh.snc }
         a.addAction(UIAlertAction(title: "Save", style: .default) { _ in Cfg.sh.snc = a.textFields?.first?.text ?? "" })
+        a.addAction(UIAlertAction(title: IlLv.sh.lt ? "Mode: Light" : "Mode: Full", style: .default) { [weak self] _ in
+            IlLv.sh.lt.toggle()
+            self?.rfs()
+        })
         a.addAction(UIAlertAction(title: "Cancel", style: .cancel))
         present(a, animated: true)
     }
@@ -142,7 +146,7 @@ final class Panl: UIViewController {
             lTm = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
                 self?.lvC.sLbl.text = "\(IlLv.sh.chg) changes  \(Int(IlLv.sh.dur))s"
             }
-        } else { lvC.sLbl.text = "Classes: " + Cfg.sh.snc }
+        } else { lvC.sLbl.text = (IlLv.sh.lt ? "Light  " : "Full  ") + "Classes: " + Cfg.sh.snc }
         fBtn.kind = Flex.sh.on ? .pause : .play
         flxC.sLbl.text = Flex.sh.on ? "Tap any view" : "View inspector"
         let rec = DyRc.sh.isr

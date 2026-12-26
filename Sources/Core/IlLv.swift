@@ -1,4 +1,5 @@
 import Foundation
+import Darwin
 final class IlLv {
     static let sh = IlLv()
     struct St {
@@ -12,86 +13,183 @@ final class IlLv {
         var mx = -Double.infinity
         var f0 = Double.nan
     }
+    final class Ob {
+        var a: UInt
+        var cn: String
+        var pl: [(k: String, o: Int, t: UInt8)] = []
+        var lw: [UInt32] = []
+        var fl: [Int] = []
+        var lo = 0
+        var sp = 0
+        var tk = 0
+        init(_ a: UInt, _ c: String) { self.a = a; cn = c }
+    }
     private(set) var on = false
     private(set) var chg = 0
+    var lt: Bool {
+        get { UserDefaults.standard.object(forKey: "ilLight") as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: "ilLight") }
+    }
     private var t0 = Date()
     private var tm: DispatchSourceTimer?
+    private var fm: DispatchSourceTimer?
+    private let q = DispatchQueue(label: "il.lv", qos: .utility)
     private var wr: IlWr?
-    private var ob: [(String, UInt)] = []
-    private var pv: [UInt: [String: String]] = [:]
+    private var ob: [Ob] = []
     private var sts: [String: St] = [:]
     private var tk = 0
     private var ks: [(String, UnsafeRawPointer)] = []
+    private var lgt = true
+    private var nw: [(String, UInt)]?
+    private let lk = NSLock()
     var dur: TimeInterval { on ? Date().timeIntervalSince(t0) : 0 }
     func sta() {
         guard !on, ixld(), i2dm() != nil else { return }
         on = true
         chg = 0; tk = 0
+        lgt = lt
         t0 = Date()
-        pv.removeAll(); sts.removeAll(); ob.removeAll(); ks.removeAll()
+        sts.removeAll(); ob.removeAll(); ks.removeAll(); nw = nil
         wr = IlWr(FlMg.sh.dir.appendingPathComponent("il2live_\(Ut.stp()).jsonl"))
-        let q = DispatchSource.makeTimerSource(queue: .main)
-        q.schedule(deadline: .now() + 0.01, repeating: 0.01, leeway: .milliseconds(1))
-        q.setEventHandler { [weak self] in self?.tic() }
-        q.resume()
-        tm = q
+        let f = DispatchSource.makeTimerSource(queue: .main)
+        f.schedule(deadline: .now() + 0.05, repeating: lgt ? 8.0 : 5.0, leeway: .milliseconds(200))
+        f.setEventHandler { [weak self] in self?.fnd() }
+        f.resume()
+        fm = f
+        let h = DispatchSource.makeTimerSource(queue: q)
+        let iv = lgt ? 0.05 : 0.01
+        h.schedule(deadline: .now() + 0.3, repeating: iv, leeway: .milliseconds(lgt ? 5 : 1))
+        h.setEventHandler { [weak self] in self?.tic() }
+        h.resume()
+        tm = h
         NotificationCenter.default.post(name: .rcc, object: nil)
     }
     private func fnd() {
-        var all = [(String, UnsafeRawPointer)]()
-        for a in i2as() as? [[String: Any]] ?? [] {
-            let n = a["name"] as? String ?? ""
-            guard !IlIn.sys(n), let pn = a["img"] as? NSNumber, let im = UnsafeRawPointer(bitPattern: UInt(truncating: pn)) else { continue }
-            let cc = i2ic(im)
-            for i in 0..<cc { if let k = i2ik(im, i) { all.append((i2kn(k), k)) } }
+        guard on else { return }
+        if ks.isEmpty {
+            var all = [(String, UnsafeRawPointer)]()
+            for a in i2as() as? [[String: Any]] ?? [] {
+                let n = a["name"] as? String ?? ""
+                guard !IlIn.sys(n), let pn = a["img"] as? NSNumber, let im = UnsafeRawPointer(bitPattern: UInt(truncating: pn)) else { continue }
+                let cc = i2ic(im)
+                for i in 0..<cc { if let k = i2ik(im, i) { all.append((i2kn(k), k)) } }
+            }
+            var o = [(String, UnsafeRawPointer)]()
+            for t in IlSn.tgs() { if let e = all.first(where: { $0.0 == t }) { o.append(e) } }
+            ks = o
         }
-        var o = [(String, UnsafeRawPointer)]()
-        for t in IlSn.tgs() { if let e = all.first(where: { $0.0 == t }) { o.append(e) } }
-        ks = o
+        var o = [(String, UInt)]()
+        for (n, k) in ks {
+            for p in ixfi(k, 12) { if let x = p as? NSNumber { o.append((n, UInt(truncating: x))) } }
+        }
+        lk.lock(); nw = o; lk.unlock()
+    }
+    private func rdb(_ a: UInt, _ off: Int, _ n: Int, _ b: UnsafeMutableRawPointer) -> Bool {
+        var g: vm_size_t = 0
+        return vm_read_overwrite(mach_task_self_, vm_address_t(a + UInt(off)), vm_size_t(n), vm_address_t(UInt(bitPattern: b)), &g) == KERN_SUCCESS && Int(g) == n
+    }
+    private func fmt(_ t: UInt8, _ w: UInt32) -> String {
+        switch t {
+        case 0: return "\(Double(Float(bitPattern: w)))"
+        case 1: return "\(Int32(bitPattern: w))"
+        default: return (w & 255) != 0 ? "1" : "0"
+        }
+    }
+    private func rec(_ o: Ob, _ k: String, _ ty: String, _ old: String?, _ s: String, _ el: Double) {
+        let sk = o.cn + "|" + k
+        var z = sts[sk] ?? St()
+        z.ty = ty
+        if z.fv.isEmpty { z.fv = s }
+        z.lv = s
+        if let x = Double(s) {
+            if z.f0.isNaN { z.f0 = x }
+            z.mn = min(z.mn, x); z.mx = max(z.mx, x)
+        }
+        if let p = old, p != s {
+            chg += 1
+            z.n += 1
+            if let x = Double(s), let y = Double(p) { if x > y { z.up += 1 } else { z.dn += 1 } }
+            let e: [String: Any] = ["t": el, "c": o.cn, "o": String(format: "0x%lx", o.a), "f": k, "a": p, "b": s]
+            if let x = try? JSONSerialization.data(withJSONObject: e, options: [.withoutEscapingSlashes]) { wr?.add(x) }
+        }
+        sts[sk] = z
+    }
+    private func bld(_ o: Ob, _ el: Double) {
+        guard let p = UnsafeMutableRawPointer(bitPattern: o.a), let f = ixsn(p)["fields"] as? [String: Any] else { return }
+        var pl = [(k: String, o: Int, t: UInt8)]()
+        var lw = [UInt32]()
+        for (k, v) in f {
+            guard let d = v as? [String: Any] else { continue }
+            let s = "\(d["v"] ?? "")"
+            let t = d["t"] as? String ?? ""
+            let of = IlLv.off(k) ?? -1
+            var c: UInt8 = 9
+            if t == "System.Single" { c = 0 } else if t == "System.Int32" { c = 1 } else if t == "System.Boolean" { c = 2 }
+            let sk = o.cn + "|" + k
+            let old = sts[sk]?.lv
+            rec(o, k, t, old, s, el)
+            if c != 9 && of >= 0 { pl.append((k, of, c)); lw.append(0) }
+        }
+        if o.pl.isEmpty {
+            o.pl = pl
+        } else if pl.count != o.pl.count {
+            o.pl = pl
+        }
+        o.lw = [UInt32](repeating: 0xFFFF_FFFF, count: o.pl.count)
+        o.fl = [Int](repeating: 0, count: o.pl.count)
+        for (i, e) in o.pl.enumerated() {
+            if let z = sts[o.cn + "|" + e.k] { o.lw[i] = IlLv.raw(e.t, z.lv); o.fl[i] = 0 }
+        }
+        if o.pl.isEmpty { return }
+        o.lo = o.pl.map { $0.o }.min() ?? 0
+        o.sp = (o.pl.map { $0.o }.max() ?? 0) + 4 - o.lo
+    }
+    private static func raw(_ t: UInt8, _ s: String) -> UInt32 {
+        switch t {
+        case 0: return Float(s).map { $0.bitPattern } ?? 0
+        case 1: return Int32(s).map { UInt32(bitPattern: $0) } ?? 0
+        default: return s == "1" ? 1 : 0
+        }
     }
     private func tic() {
         guard on else { return }
         tk += 1
-        if ks.isEmpty && tk == 1 { fnd() }
-        if tk % 100 == 1 {
-            var o = [(String, UInt)]()
-            for (n, k) in ks {
-                for p in ixfi(k, 12) { if let x = p as? NSNumber { o.append((n, UInt(truncating: x))) } }
-            }
-            ob = o
-            let al = Set(o.map { $0.1 })
-            pv = pv.filter { al.contains($0.key) }
+        lk.lock()
+        let n = nw
+        nw = nil
+        lk.unlock()
+        if let n = n {
+            let al = Set(n.map { $0.1 })
+            ob = ob.filter { al.contains($0.a) }
+            let ex = Set(ob.map { $0.a })
+            for (c, a) in n where !ex.contains(a) { ob.append(Ob(a, c)) }
         }
         let el = (Date().timeIntervalSince(t0) * 1000).rounded() / 1000
-        for (n, a) in ob {
-            guard let p = UnsafeMutableRawPointer(bitPattern: a) else { continue }
-            guard let f = ixsn(p)["fields"] as? [String: Any] else { continue }
-            var m = [String: String]()
-            for (k, v) in f {
-                guard let d = v as? [String: Any] else { continue }
-                let s = "\(d["v"] ?? "")"
-                let t = d["t"] as? String ?? ""
-                m[k] = s
-                let old = pv[a]?[k]
-                let sk = n + "|" + k
-                var z = sts[sk] ?? St()
-                z.ty = t
-                if z.fv.isEmpty { z.fv = s }
-                z.lv = s
-                if let x = Double(s) {
-                    if z.f0.isNaN { z.f0 = x }
-                    z.mn = min(z.mn, x); z.mx = max(z.mx, x)
-                }
-                if let o = old, o != s {
-                    chg += 1
-                    z.n += 1
-                    if let x = Double(s), let y = Double(o) { if x > y { z.up += 1 } else { z.dn += 1 } }
-                    let e: [String: Any] = ["t": el, "c": n, "o": String(format: "0x%lx", a), "f": k, "a": o, "b": s]
-                    if let x = try? JSONSerialization.data(withJSONObject: e, options: [.withoutEscapingSlashes]) { wr?.add(x) }
-                }
-                sts[sk] = z
+        let wl = lgt ? 20 : 100
+        var buf = [UInt8](repeating: 0, count: 16384)
+        for o in ob {
+            o.tk += 1
+            if o.pl.isEmpty || o.tk % (lgt ? 200 : 100) == 0 {
+                if o.tk > 1 || o.pl.isEmpty { bld(o, el) }
+                if o.pl.isEmpty { continue }
             }
-            pv[a] = m
+            if o.sp <= 0 || o.sp > buf.count { continue }
+            let ok = buf.withUnsafeMutableBytes { rdb(o.a, o.lo, o.sp, $0.baseAddress!) }
+            if !ok { continue }
+            for i in 0..<o.pl.count {
+                let e = o.pl[i]
+                if o.fl[i] > wl && (o.tk + i) % 5 != 0 { continue }
+                let b = e.o - o.lo
+                var w: UInt32 = 0
+                for j in 0..<4 where b + j < buf.count { w |= UInt32(buf[b + j]) << UInt32(8 * j) }
+                if e.t == 2 { w &= 255 }
+                let pw = o.lw[i]
+                if w == pw { o.fl[i] += 1; continue }
+                o.fl[i] = 0
+                o.lw[i] = w
+                let ty = e.t == 0 ? "System.Single" : (e.t == 1 ? "System.Int32" : "System.Boolean")
+                rec(o, e.k, ty, fmt(e.t, pw), fmt(e.t, w), el)
+            }
         }
     }
     private static func off(_ k: String) -> Int? {
@@ -101,6 +199,8 @@ final class IlLv {
         guard on else { return [:] }
         on = false
         tm?.cancel(); tm = nil
+        fm?.cancel(); fm = nil
+        q.sync {}
         wr?.end()
         let du = Date().timeIntervalSince(t0)
         var fl = [String: Set<Int>]()
