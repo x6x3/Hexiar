@@ -60,7 +60,12 @@ enum IlSn {
                 var ds = [[String: Any]]()
                 for p in ins {
                     guard let n = p as? NSNumber, let ob = UnsafeMutableRawPointer(bitPattern: UInt(truncating: n)) else { continue }
-                    ds.append(ixsn(ob) as? [String: Any] ?? [:])
+                    var q = ixsn(ob) as? [String: Any] ?? [:]
+                    if let mm = IlLv.map()[nm], var ff = q["fields"] as? [String: Any] {
+                        for (k, v) in ff { if let l = mm[k] { ff[k + " [" + l + "]"] = v; ff[k] = nil } }
+                        q["fields"] = ff
+                    }
+                    ds.append(q)
                 }
                 var e: [String: Any] = ["cls": nm, "count": ins.count, "instances": ds]
                 e["fieldRoles"] = cmp(ds)
