@@ -693,7 +693,7 @@ final class Aut {
             let o = nd[i]
             if o.fl & 4 != 0 { continue }
             if o.fl & 3 != 0 || (o.fl >> 8) == 0 { t1.append(o.a) } else { t2.append(o.a) }
-            if o.vt != 0 { vts[Ut.hex(UInt(o.vt) - ti.bas), default: 0] += 1 }
+            if o.vt != 0 { vts[Ut.hex(UInt(o.vt) &- ti.bas), default: 0] += 1 }
             all.append(o.a)
         }
         var adn = UInt32(0)
@@ -711,7 +711,7 @@ final class Aut {
             for (vt, ix) in gs {
                 if hs.count >= 300 { break }
                 for i in ix.prefix(300 - hs.count) { hs.append(hb[i].a) }
-                vts[Ut.hex(UInt(vt) - ti.bas) + " heap", default: 0] += ix.count
+                vts[Ut.hex(UInt(vt) &- ti.bas) + " heap", default: 0] += ix.count
             }
             hv = hs.count
             adn += trf_add(hs, UInt32(hs.count))

@@ -17,7 +17,7 @@ enum IlMt {
     static let skp: Set<String> = ["Update", "LateUpdate", "FixedUpdate", "OnGUI", ".cctor", "OnRenderObject", "OnWillRenderObject"]
     static func get(_ cn: String, _ k: UnsafeRawPointer, _ nm: String?, _ pc: Int) -> [Sg] {
         var o = [Sg]()
-        for x in ixms(k, nm, Int32(pc)) {
+        for x in Ut.gd([Any](), { ixms(k, nm, Int32(pc)) }) {
             guard let d = x as? [String: Any], let n = d["n"] as? String else { continue }
             let ps = (d["ps"] as? [[String: Any]] ?? []).map { (t: $0["t"] as? String ?? "", k: $0["k"] as? Int ?? 0, s: $0["s"] as? Int ?? 1) }
             o.append(Sg(c: cn, n: n, m: UInt((d["m"] as? NSNumber)?.uint64Value ?? 0), a: UInt((d["a"] as? NSNumber)?.uint64Value ?? 0),

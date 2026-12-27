@@ -131,7 +131,7 @@ final class Asv {
             return
         }
         if !s.evs.isEmpty {
-            if chk.count < 96_000_000 {
+            if chk.count < 32_000_000 {
                 var a = s.evs
                 if !JSONSerialization.isValidJSONObject(a) { a = a.filter { JSONSerialization.isValidJSONObject($0) } }
                 if let d = try? JSONSerialization.data(withJSONObject: a), d.count > 2 {

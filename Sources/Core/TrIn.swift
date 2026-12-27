@@ -209,7 +209,7 @@ final class TrIn {
                     if !tf.contains(where: { tc.contains($0) }) { continue }
                 }
                 if let m = i2n(x[0]) { d["method"] = m }
-                if let ta = ta { for (k, v) in ta { d[k as! String] = v } }
+                if let ta = ta { for (k, v) in ta { if let ks = k as? String { d[ks] = v } } }
             }
             if e.rd != 0 { d["retf"] = e.rd }
             sp[s, default: []].append(d)

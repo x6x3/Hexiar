@@ -4,6 +4,13 @@ final class IlWr {
     private let h: FileHandle?
     private var buf = Data()
     private let lk = NSLock()
+    private let wq = DispatchQueue(label: "il.wr", qos: .utility)
+    private var pd = false
+    private var sz = 0
+    private(set) var drp = 0
+    private(set) var tot = 0
+    static let mxs = 256 * 1024 * 1024
+    static let mxb = 8 * 1024 * 1024
     let path: String
     init(_ u: URL) {
         path = u.path
@@ -12,22 +19,32 @@ final class IlWr {
     }
     func add(_ d: Data) {
         lk.lock()
+        if sz + buf.count > IlWr.mxs || buf.count > IlWr.mxb { drp += 1; lk.unlock(); return }
         buf.append(d)
         buf.append(10)
-        if buf.count > 1_048_576 { fl() }
+        tot += 1
+        let go = buf.count > 524_288 && !pd
+        if go { pd = true }
         lk.unlock()
+        if go { wq.async { [self] in fl() } }
     }
     private func fl() {
-        if buf.isEmpty { return }
-        try? h?.write(contentsOf: buf)
-        buf.removeAll(keepingCapacity: true)
-    }
-    func fsh() { lk.lock(); fl(); lk.unlock() }
-    func end() {
         lk.lock()
-        fl()
-        try? h?.close()
+        let b = buf
+        buf = Data()
+        pd = false
         lk.unlock()
+        if b.isEmpty { return }
+        try? h?.write(contentsOf: b)
+        lk.lock(); sz += b.count; lk.unlock()
+    }
+    func fsh() { wq.async { [self] in fl() } }
+    func syn() { wq.sync { fl() } }
+    func end() {
+        wq.sync {
+            fl()
+            try? h?.close()
+        }
     }
 }
 enum IlIn {
@@ -110,8 +127,11 @@ enum IlIn {
             return o
         }
         let th = i2at()
-        defer { i2dt(th) }
+        sgd_on()
+        defer { sgd_off(); i2dt(th) }
         let bs = i2bs()
+        ixg().pointee.xt = Cfg.sh.dXt ? 1 : 0
+        if let sl = o["slide"] as? String, let sv = UInt(sl.dropFirst(2), radix: 16) { o["vmBase"] = Ut.hex(UInt(bs) &- sv) }
         let pfx = Cfg.sh.fPfx
         let all = Cfg.sh.sysC
         let wr = IlWr(FlMg.sh.dir.appendingPathComponent("il2cpp_\(Ut.stp()).jsonl"))
@@ -133,7 +153,7 @@ enum IlIn {
                         let fn = i2kn(k)
                         if !pfx.contains(where: { fn.hasPrefix($0) }) { return }
                     }
-                    guard let d = ixcd(k, bs) as? [String: Any] else { return }
+                    guard let d = Ut.gd([AnyHashable: Any](), { ixcd(k, bs) }) as? [String: Any], !d.isEmpty else { return }
                     var e = d
                     e["assembly"] = n
                     dc += 1

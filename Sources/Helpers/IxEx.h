@@ -234,8 +234,9 @@ static inline void * _Nullable ixlc(NSString *cfg, NSString *cl) {
 static inline BOOL ixlf(NSString *cn) {
     return [cn hasPrefix:@"UnityEngine."] || [cn hasPrefix:@"System."] || [cn hasPrefix:@"Photon."];
 }
+static double ixwd = 0;
 static inline void ixw1(void *o, int dp, int mx, int *bud, NSString *path, NSMutableSet *seen, NSMutableArray *out, int par, int off, NSString *fn) {
-    if ((*bud)-- <= 0) return;
+    if ((*bud)-- <= 0 || dp > 8 || CFAbsoluteTimeGetCurrent() > ixwd) return;
     const void *k0 = ixok(o);
     NSString *cn = k0 ? ixcn(k0) : nil;
     if (!cn) return;
@@ -246,7 +247,8 @@ static inline void ixw1(void *o, int dp, int mx, int *bud, NSString *path, NSMut
     [out addObject:@{@"p": [path stringByAppendingFormat:@" [%@]", cn], @"a": ad, @"c": cn, @"d": @(dp), @"o": @(off), @"f": fn, @"par": @(par)}];
     if (dp >= mx || ixlf(cn)) return;
     BOOL ln = [cn hasPrefix:@"System.Collections.Generic.List"];
-    for (const void *k = k0; k; k = i2.cpar(k)) {
+    int pd = 0;
+    for (const void *k = k0; k && pd < 24; k = i2.cpar(k), pd++) {
         void *it = NULL;
         const void *f;
         int n = 0;
@@ -256,18 +258,22 @@ static inline void ixw1(void *o, int dp, int mx, int *bud, NSString *path, NSMut
             const void *t = i2.fty ? i2.fty(f) : NULL;
             int tt = (t && ix.tty) ? ix.tty(t) : 0;
             if (tt != 0x12 && tt != 0x1c && tt != 0x1d && tt != 0x14 && tt != 0x15) continue;
+            if (tt == 0x1d || tt == 0x14) {
+                const void *ec = i2.tcls ? i2.tcls(t) : NULL;
+                if (!ec || (i2.cvt && i2.cvt(ec))) continue;
+            }
             if (tt == 0x15) {
                 const void *c = i2.tcls ? i2.tcls(t) : NULL;
                 if (c && i2.cvt && i2.cvt(c)) continue;
             }
             int of = (int)i2.fof(f);
             void *p = NULL;
-            if (!hrd((const char *)o + of, &p, 8) || !p) continue;
+            if (!hrd((const char *)o + of, &p, 8) || !p || !ixpt(p)) continue;
             const char *fnm = i2.fnm(f);
             NSString *nm = fnm ? @(fnm) : @"?";
             if (tt == 0x1d || tt == 0x14) {
                 uint64_t len = 0;
-                if (!hrd((const char *)p + 0x18, &len, 8) || len > 4096) continue;
+                if (!ixok(p) || !hrd((const char *)p + 0x18, &len, 8) || len > 4096) continue;
                 NSString *ap = [NSString stringWithFormat:@"%@ -> +0x%x %@[%llu]", path, of, nm, len];
                 for (uint64_t i = 0; i < len && i < 8; i++) {
                     void *e = NULL;
@@ -286,6 +292,7 @@ static inline NSArray * _Nonnull ixwk(void *o, int mx, int bud) {
     NSMutableArray *out = [NSMutableArray array];
     NSMutableSet *seen = [NSMutableSet set];
     const void *k = ixok(o);
+    ixwd = CFAbsoluteTimeGetCurrent() + 1.5;
     ixw1(o, 0, mx, &bud, [NSString stringWithFormat:@"@0x%lx", (unsigned long)o], seen, out, -1, 0, @"");
     return out;
 }

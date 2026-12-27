@@ -18,8 +18,10 @@ enum IlSn {
         var o: [String: Any] = ["type": "il2cppDeep", "time": Ut.iso(Date())]
         guard ixld(), i2dm() != nil else { o["ready"] = false; return o }
         let th = i2at()
-        defer { i2dt(th) }
+        sgd_on()
+        defer { sgd_off(); i2dt(th) }
         let bs = i2bs()
+        ixg().pointee.xt = Cfg.sh.dXt ? 1 : 0
         IlPf.sh.rst()
         var kn = 0
         for a in i2as() as? [[String: Any]] ?? [] {
@@ -32,7 +34,7 @@ enum IlSn {
         var tk = [(String, UnsafeRawPointer)]()
         for t in ts { if let e = IlCx.sh.ent(t) { tk.append((t, e.k)) } }
         var fullC = [[String: Any]]()
-        IlPf.sh.tm("targets") { for (_, k) in tk { if let d = ixcd(k, bs) as? [String: Any] { fullC.append(d) } } }
+        IlPf.sh.tm("targets") { for (_, k) in tk { if let d = Ut.gd([AnyHashable: Any](), { ixcd(k, bs) }) as? [String: Any], !d.isEmpty { fullC.append(d) } } }
         o["targets"] = ts
         o["targetsFound"] = tk.map { $0.0 }
         o["targetClasses"] = fullC
@@ -46,23 +48,23 @@ enum IlSn {
                 let want = en.contains(k) || pf.contains { e.fu.hasPrefix($0) } || IlIn.pri.contains { e.fu.contains($0) }
                 if !want { continue }
                 autoreleasepool {
-                    for x in ixsg(k, ks) { if let d = x as? [String: Any] { sng.append(d) } }
+                    for x in Ut.gd([Any](), { ixsg(k, ks) }) { if let d = x as? [String: Any] { sng.append(d) } }
                 }
                 if sng.count > 4000 { break }
             }
         }
         o["statics"] = sng
         o["singletons"] = sng.filter { ($0["singleton"] as? Bool) == true }
-        let rp = IlPf.sh.tm("rpc") { Ut.onM { () -> [String: Any] in ixrp(20) as? [String: Any] ?? [:] } }
+        let rp = IlPf.sh.tm("rpc") { Ut.gd([String: Any]()) { ixrp(6) as? [String: Any] ?? [:] } }
         o["photon"] = rp
         var sn = [[String: Any]]()
-        IlPf.sh.tm("snap") { Ut.onM {
-            for (nm, k) in tk  {
-                let ins = ixfi(k, 24)
+        IlPf.sh.tm("snap") {
+            for (nm, k) in tk { Ut.onM {
+                let ins = Ut.gd([Any](), { ixfi(k, 24) })
                 var ds = [[String: Any]]()
                 for p in ins {
                     guard let n = p as? NSNumber, let ob = UnsafeMutableRawPointer(bitPattern: UInt(truncating: n)) else { continue }
-                    var q = ixsn(ob) as? [String: Any] ?? [:]
+                    var q = Ut.gd([AnyHashable: Any](), { ixsn(ob) }) as? [String: Any] ?? [:]
                     if let mm = IlLv.map()[nm], var ff = q["fields"] as? [String: Any] {
                         for (k, v) in ff { if let l = mm[k] { ff[k + " [" + l + "]"] = v; ff[k] = nil } }
                         q["fields"] = ff
@@ -74,12 +76,12 @@ enum IlSn {
                 var hr = [[String: Any]]()
                 for p in ins.prefix(3) {
                     guard let n = p as? NSNumber, let ob = UnsafeMutableRawPointer(bitPattern: UInt(truncating: n)) else { continue }
-                    hr.append(["addr": Ut.hex(UInt(truncating: n)), "tree": ixhr(ob)])
+                    hr.append(["addr": Ut.hex(UInt(truncating: n)), "tree": Ut.gd([Any](), { ixhr(ob) })])
                 }
                 e["hierarchy"] = hr
                 sn.append(e)
-            }
-        } }
+            } }
+        }
         o["snapshots"] = sn
         o["profile"] = IlPf.sh.rep()
         o["ready"] = true

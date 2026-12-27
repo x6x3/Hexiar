@@ -12,6 +12,13 @@ final class IlTc {
         var r: String?
         var us: UInt64
         var bt: [String]
+        var tid: UInt64 = 0
+    }
+    struct Fa {
+        var c: String
+        var f: String
+        var k: Int
+        var s: Int
     }
     struct Fs {
         var n = 0
@@ -35,6 +42,13 @@ final class IlTc {
     private var fs: [String: Fs] = [:]
     private var co: [String: [String: Int]] = [:]
     private var rp: [String: (n: Int, dir: String, tg: String, la: [String])] = [:]
+    private var fa: [String: Fa] = [:]
+    private var ft: [String: [UInt64: Int]] = [:]
+    private var fb: [String: [String]] = [:]
+    private var fq: [String: Double] = [:]
+    private var ld: UInt64 = 0
+    private var lsg: [Int32: (String, UInt64)] = [:]
+    private(set) var dup = 0
     private var tot = 0
     private let dl = NSLock()
     private(set) var on = false
@@ -56,16 +70,26 @@ final class IlTc {
         let loc = IlLc.sh.cn
         let rn: Set<String> = ["RPC", "RpcSecure", "OpRaiseEvent", "RaiseEvent", "CallRpc", "ExecuteRpc", "ExecuteRPC"]
         let cl = rpc ? IlCx.sh.mat(["PhotonView", "PhotonNetwork", "NetworkingPeer", "LoadBalancingClient", "PhotonHandler"]) : IlCx.sh.mat(ps)
+        let wfa = !rpc && Cfg.sh.dFa
         IlPf.sh.tm("arm") {
             outer: for e in cl {
                 let ms = IlMt.get(e.fu, e.k, nil, -1)
+                var am = [String: Fa]()
+                if wfa, let d = Ut.gd(nil as [String: Any]?, { ixcs(e.k, 0) as? [String: Any] }) {
+                    var fn = [Int: String]()
+                    for f in d["fl"] as? [[Any]] ?? [] { if f.count == 5, let o = f[0] as? Int, let n = f[1] as? String, let g = f[4] as? Int, g & 0x10 == 0 { fn[o] = n } }
+                    for a in d["ac"] as? [[Any]] ?? [] {
+                        guard a.count == 4, let pn = a[0] as? String, let o = a[1] as? Int, let kd = a[3] as? Int else { continue }
+                        am[(kd == 1 ? "get_" : "set_") + pn] = Fa(c: e.nm, f: "+\(o) " + (fn[o] ?? pn), k: kd, s: a[2] as? Int ?? 4)
+                    }
+                }
                 let mul = rpc ? false : ixfi(e.k, 3).count > 1
                 for g in ms {
                     if nh >= mx { break outer }
                     if rpc { if !rn.contains(g.n) { continue } }
                     else {
                         if g.ab || g.gn || g.rk == 3 || g.a == 0 || IlMt.skp.contains(g.n) { sk += 1; continue }
-                        if !Cfg.sh.tga && (g.n.hasPrefix("get_") || g.n.hasPrefix("set_")) { continue }
+                        if !Cfg.sh.tga && (g.n.hasPrefix("get_") || g.n.hasPrefix("set_")) && (am[g.n] == nil || !IlTc.big(g.a)) { continue }
                     }
                     if g.ab || g.gn || g.rk == 3 || g.a == 0 { sk += 1; continue }
                     guard trh_safe(UInt64(g.a)) != 0 else { sk += 1; continue }
@@ -75,7 +99,10 @@ final class IlTc {
                     let lf: Int32 = (!rpc && !g.st && !Cfg.sh.ila && !loc.isEmpty && mul) ? 1 : 0
                     trh_on(s, 1)
                     trh_flt(s, rpc ? 0 : lf, cap)
-                    lk.lock(); hk[s] = (g, rpc ? "rpc" : "m"); lk.unlock()
+                    lk.lock()
+                    hk[s] = (g, rpc ? "rpc" : "m")
+                    if let x = am[g.n] { fa[e.nm + "." + g.n] = x }
+                    lk.unlock()
                     ni += 1
                 }
             }
@@ -90,7 +117,8 @@ final class IlTc {
         on = true
         lk.lock()
         cur = trh_hd()
-        rg.removeAll(); mc = [[String: Int]](repeating: [:], count: 8); fs.removeAll(); co.removeAll(); rp.removeAll(); tot = 0
+        rg.removeAll(); mc = [[String: Int]](repeating: [:], count: 8); fs.removeAll(); co.removeAll(); rp.removeAll(); tot = 0; ld = 0
+        ft.removeAll(); fb.removeAll(); fq.removeAll(); lsg.removeAll(); dup = 0
         lbT = [Double](repeating: 0, count: 8)
         lb = 0
         lk.unlock()
@@ -98,11 +126,16 @@ final class IlTc {
         lbS = Clk.now
         let t = DispatchSource.makeTimerSource(queue: q)
         t.schedule(deadline: .now() + 0.02, repeating: 0.025, leeway: .milliseconds(5))
-        t.setEventHandler { [weak self] in self?.drn() }
+        t.setEventHandler { [weak self] in self?.drn(true) }
         t.resume()
         tm = t
         IlLc.sh.beg()
         NotificationCenter.default.post(name: .rcc, object: nil)
+    }
+    static func big(_ a: UInt) -> Bool {
+        guard let p = UnsafePointer<UInt32>(bitPattern: a) else { return false }
+        for i in 0..<5 where p[i] == 0xD65F03C0 { return false }
+        return true
     }
     func slb(_ l: Int) {
         let n = Clk.now
@@ -113,10 +146,12 @@ final class IlTc {
         lk.unlock()
         TrIn.sh.slb(UInt32(lb))
     }
-    func drn() {
+    func drn(_ force: Bool = false) {
         guard on else { return }
+        if !force && trn() &- ld < 12_000_000 { return }
         dl.lock()
         defer { dl.unlock() }
+        ld = trn()
         while true {
             let hd = trh_hd()
             if hd < cur { cur = 0 }
@@ -131,16 +166,33 @@ final class IlTc {
                 let f = withUnsafeBytes(of: e.d) { Array($0.bindMemory(to: Double.self)) }
                 let bt = withUnsafeBytes(of: e.bt) { Array($0.bindMemory(to: UInt64.self)) }.filter { $0 != 0 }
                 let dc = IlMt.dec(h.sg, x, f, e.ret, e.rd)
-                let v = Ev(t: Clk.sec(e.ts), ns: e.ts, c: h.sg.c, m: h.sg.n, th: h.sg.st ? 0 : UInt(x[0]), lb: l, a: dc.a, r: dc.r, us: e.dur / 1000, bt: bt.prefix(3).map { sym(UInt($0)) })
+                if h.tag != "rpc" {
+                    let sg = dc.a.joined(separator: "|") + "~" + (dc.r ?? "") + "~" + String(x[0])
+                    if let p = lsg[Int32(e.hk)], p.0 == sg, e.ts &- p.1 < 100_000_000 {
+                        dup += 1
+                        lk.lock(); mc[l][h.sg.c + "." + h.sg.n, default: 0] += 1; tot += 1; lk.unlock()
+                        continue
+                    }
+                    lsg[Int32(e.hk)] = (sg, e.ts)
+                }
+                let v = Ev(t: Clk.sec(e.ts), ns: e.ts, c: h.sg.c, m: h.sg.n, th: h.sg.st ? 0 : UInt(x[0]), lb: l, a: dc.a, r: dc.r, us: e.dur / 1000, bt: bt.prefix(3).map { sym(UInt($0)) }, tid: e.tid)
                 lk.lock()
                 rg.append(v)
                 if rg.count > 700 { rg.removeFirst(200) }
                 tot += 1
                 mc[l][h.sg.c + "." + h.sg.n, default: 0] += 1
                 if h.tag == "rpc" { rpt(h.sg, v) }
+                if let x = fa[h.sg.c + "." + h.sg.n] {
+                    let k = x.c + "|" + x.f + (x.k == 1 ? "|r" : "|w")
+                    if ft[k]?.count ?? 0 < 12 || ft[k]?[v.tid] != nil { ft[k, default: [:]][v.tid, default: 0] += 1 }
+                    if fb[k] == nil { fb[k] = v.bt }
+                    fq[k] = v.t
+                }
                 lk.unlock()
                 var d: [String: Any] = ["t": v.t, "k": h.tag, "c": v.c, "m": v.m, "a": v.a, "us": v.us, "l": TrIn.lbn[l]]
                 if v.th != 0 { d["o"] = Ut.hex(v.th) }
+                d["tid"] = v.tid
+                d["ts"] = v.ns
                 if let r = v.r { d["r"] = r }
                 if !v.bt.isEmpty { d["bt"] = v.bt }
                 put(d)
@@ -174,7 +226,7 @@ final class IlTc {
         let b = UInt(i2bs())
         IlPf.sh.tm("symtab") {
             for e in IlCx.sh.lst() {
-                for x in ixmt(e.k) {
+                for x in Ut.gd([Any](), { ixmt(e.k) }) {
                     guard let r = x as? [Any], r.count == 2, let n = r[0] as? String, let a = (r[1] as? NSNumber)?.uint64Value, UInt(a) > b else { continue }
                     o[UInt(a) - b] = e.nm + "." + n
                 }
@@ -208,7 +260,7 @@ final class IlTc {
     }
     func stp() -> [String: Any] {
         guard on else { return [:] }
-        drn()
+        drn(true)
         on = false
         tm?.cancel(); tm = nil
         q.sync {}
@@ -220,18 +272,33 @@ final class IlTc {
         let rd = rdb()
         lk.lock()
         var hs = [[String: Any]]()
-        for (s, h) in hk { hs.append(["sig": IlMt.sig(h.sg), "rva": Ut.hex(h.sg.a - UInt(i2bs())), "calls": trh_cnt(s), "tag": h.tag]) }
+        var fx = [String: [String: Any]]()
+        for (s, h) in hk {
+            hs.append(["sig": IlMt.sig(h.sg), "rva": Ut.hex(h.sg.a &- UInt(i2bs())), "va": Ut.hex(h.sg.a), "calls": trh_cnt(s), "tag": h.tag])
+            guard let x = fa[h.sg.c + "." + h.sg.n] else { continue }
+            let id = x.c + "|" + x.f
+            let r = x.k == 1
+            var e = fx[id] ?? ["c": x.c, "f": x.f, "size": x.s]
+            e[r ? "reads" : "writes"] = Int(trh_cnt(s))
+            let k = id + (r ? "|r" : "|w")
+            if let t = ft[k] { e[r ? "readTids" : "writeTids"] = t.sorted { $0.value > $1.value }.map { ["tid": $0.key, "n": $0.value] } }
+            if let b = fb[k] { e[r ? "readStack" : "writeStack"] = b }
+            if let t = fq[k] { e[r ? "lastRead" : "lastWrite"] = t }
+            e["via"] = "accessor"
+            fx[id] = e
+        }
         let rr = rp.map { ["rpc": $0.key, "n": $0.value.n, "dir": $0.value.dir, "target": $0.value.tg, "args": $0.value.la] as [String: Any] }.sorted { ($0["n"] as? Int ?? 0) > ($1["n"] as? Int ?? 0) }
         let ph = (0..<8).filter { lbT[$0] > 0.05 }.map { i -> [String: Any] in
             ["phase": TrIn.lbn[i], "sec": (lbT[i] * 100).rounded() / 100, "top": mc[i].sorted { $0.value > $1.value }.prefix(15).map { ["m": $0.key, "n": $0.value] }]
         }
-        let o: [String: Any] = ["events": tot, "hooks": hs.sorted { ($0["calls"] as? UInt64 ?? 0) > ($1["calls"] as? UInt64 ?? 0) }, "rpc": rr, "phases": ph, "readable": rd]
+        let fav = fx.values.sorted { (($0["reads"] as? Int ?? 0) + ($0["writes"] as? Int ?? 0)) > (($1["reads"] as? Int ?? 0) + ($1["writes"] as? Int ?? 0)) }
+        let o: [String: Any] = ["fieldAccess": Array(fav.prefix(400)), "events": tot, "dupSkipped": dup, "hooks": hs.sorted { ($0["calls"] as? UInt64 ?? 0) > ($1["calls"] as? UInt64 ?? 0) }, "rpc": rr, "phases": ph, "readable": rd]
         lk.unlock()
         ow?.end(); ow = nil
         let u = FlMg.sh.dir
         if let x = try? JSONSerialization.data(withJSONObject: o, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]) { try? x.write(to: u.appendingPathComponent("il2trace_sum_\(Ut.stp()).json")) }
         if !rd.isEmpty { FlMg.sh.save(pfx: "il2trace_read", cont: rd.joined(separator: "\n"), ext: "txt") }
-        if !IlLv.sh.on { IlLc.sh.end() }
+        IlLc.sh.fin()
         NotificationCenter.default.post(name: .rcc, object: nil)
         return o
     }

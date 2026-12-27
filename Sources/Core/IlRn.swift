@@ -14,7 +14,8 @@ final class IlRn {
         guard ixld(), i2dm() != nil else { return ["error": "IL2CPP not ready"] }
         IlPf.sh.rst()
         let th = i2at()
-        defer { i2dt(th) }
+        sgd_on()
+        defer { sgd_off(); i2dt(th) }
         let tot0 = trn()
         let cx = IlCx.sh
         cx.idx(true)
@@ -35,7 +36,7 @@ final class IlRn {
             if c % 150 == 0 { pg("Analyzing \(c)/\(n) classes") }
             let e = all[i]
             autoreleasepool {
-                guard let d = IlPf.sh.tm("ixcs", { ixcs(e.k, b) }) as? [String: Any] else { return }
+                guard let d = IlPf.sh.tm("ixcs", { Ut.gd([AnyHashable: Any]()) { ixcs(e.k, b) } }) as? [String: Any], !d.isEmpty else { return }
                 let fl = d["fl"] as? [[Any]] ?? [], ml = d["ml"] as? [[Any]] ?? [], ac = d["ac"] as? [[Any]] ?? []
                 let par = d["par"] as? String ?? "", ifs = d["if"] as? [String] ?? []
                 let cns = d["ns"] as? String ?? ""
@@ -54,17 +55,22 @@ final class IlRn {
                         if fg & 0x40 != 0 { continue }
                         let st = fg & 0x10 != 0
                         var s = (st ? "static " : "+" + Ut.hex(UInt(of)) + " ") + ty + " " + fnm
-                        if !st && !IlDo.ascii(fnm) {
+                        if !st && IlDo.obf(fnm) {
                             let key = "+\(of) \(fnm)"
                             var lb: String?, cf = 0.0, sr = ""
                             if let a = acm[of] { lb = a.0; cf = a.1 == 3 ? 0.97 : 0.92; sr = "accessor" }
                             else if let t = IlDo.bse(ty) { lb = IlDo.low(t.0) + (t.1 ? "List" : ""); cf = t.1 ? 0.4 : 0.5; sr = "type" }
                             else if let l = lv[e.nm]?[key] { lb = l; cf = max(0.6, IlDo.cf(e.nm, key)); sr = "live" }
+                            else if let l = lv[e.nm]?.first(where: { $0.key.hasPrefix("+\(of) ") })?.value { lb = l; cf = 0.45; sr = "offset" }
+                            else {
+                                let tb = IlDo.bse(ty).map { IlDo.low($0.0) } ?? (ty.split(whereSeparator: { $0 == "." || $0 == "/" }).last.map { IlDo.low(String($0)) } ?? "v")
+                                lb = "f" + String(of, radix: 16) + "_" + (IlDo.ascii(tb) ? tb : "x") + "_" + IlDo.uni(fnm); cf = 0.15; sr = "auto"
+                            }
                             if var l = lb {
                                 if used.contains(l) { var k = 2; while used.contains(l + String(k)) { k += 1 }; l += String(k); cf -= 0.1 }
                                 used.insert(l)
-                                lbs.append(l)
-                                if sr != "live" { IlDo.put(e.nm, key, l, cf, sr) }
+                                if sr != "auto" { lbs.append(l) }
+                                if sr != "live" && sr != "offset" && sr != "auto" { IlDo.put(e.nm, key, l, cf, sr) }
                                 nl += 1
                                 s += "  => " + l + " (" + String(format: "%.2f", cf) + " " + sr + ")"
                             }
@@ -77,7 +83,7 @@ final class IlRn {
                     guard m.count == 5, let mn = m[0] as? String, let rv = m[1] as? Int, let rt = m[2] as? String, let ps = m[3] as? [String], let fg = m[4] as? Int else { continue }
                     nm += 1
                     if IlDo.ascii(mn) && !mn.hasPrefix("get_") && !mn.hasPrefix("set_") && !mn.hasPrefix(".") { mns.append(mn) }
-                    mls.append("  " + (rv > 0 ? Ut.hex(UInt(rv)) : "-") + " " + (fg & 0x10 != 0 ? "static " : "") + rt + " " + mn + "(" + ps.joined(separator: ", ") + ")")
+                    mls.append("  " + (rv > 0 ? Ut.hex(UInt(rv)) : "-") + " " + (fg & 0x10 != 0 ? "static " : "") + rt + " " + mn + "(" + ps.joined(separator: ", ") + ")" + (IlDo.obf(mn) && rv > 0 ? "  => m" + String(rv, radix: 16) + "_" + IlDo.uni(mn) + " (0.10 auto)" : ""))
                     if rv > 0 { for t in self.tok(rt) { self.edg(&ou, &ic, i, t, "m:" + mn) } }
                     for p in ps { for t in self.tok(p) { self.edg(&ou, &ic, i, t, "m:" + mn) } }
                 }

@@ -1,6 +1,7 @@
 #ifndef TRB_H
 #define TRB_H
 #include <stdint.h>
+#include <stddef.h>
 #define TR_NH 192
 #define TR_NB 600
 typedef struct {
@@ -88,4 +89,10 @@ void trk_clr(void);
 int trk_cnt(void);
 int trk_get(int i, int *fd, char *ip, uint32_t *port, uint64_t *v, uint32_t *ns);
 int trk_smp(int i, uint32_t j, uint64_t *t, uint32_t *len, uint32_t *dir, uint8_t *out, uint32_t *n);
+size_t sgd_rem(void);
+void sgd_on(void);
+void sgd_off(void);
+uint64_t sgd_flt(void);
+int sgd_blk(void (^ _Nonnull __attribute__((noescape)) b)(void));
+void * _Nullable sgd_inv(void * _Nullable (* _Nonnull f)(const void * _Nullable, void * _Nullable, void * _Nullable * _Nullable, void * _Nullable * _Nullable), const void * _Nullable m, void * _Nullable o, void * _Nullable * _Nullable a, void * _Nullable * _Nullable x, int * _Nonnull fl);
 #endif

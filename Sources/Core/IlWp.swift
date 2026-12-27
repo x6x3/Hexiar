@@ -17,7 +17,7 @@ final class IlWp {
     private let lk = NSLock()
     private var its: [It] = []
     private var tm: DispatchSourceTimer?
-    private let q = DispatchQueue(label: "il.wp", qos: .userInteractive)
+    private let q = DispatchQueue(label: "il.wp", qos: .userInitiated)
     var all: [It] { lk.lock(); defer { lk.unlock() }; return its }
     static func sz(_ t: Int) -> Int {
         switch t {
@@ -57,8 +57,8 @@ final class IlWp {
     private func beg() {
         lk.lock(); defer { lk.unlock() }
         if tm != nil { return }
-        let t = DispatchSource.makeTimerSource(flags: .strict, queue: q)
-        t.schedule(deadline: .now() + 0.01, repeating: .milliseconds(3), leeway: .milliseconds(1))
+        let t = DispatchSource.makeTimerSource(queue: q)
+        t.schedule(deadline: .now() + 0.01, repeating: .milliseconds(8), leeway: .milliseconds(2))
         t.setEventHandler { [weak self] in self?.pol() }
         t.resume()
         tm = t
@@ -83,7 +83,7 @@ final class IlWp {
         for i in a {
             var r: UInt64 = 0
             let n = IlWp.sz(i.tt)
-            guard hrd(UnsafeRawPointer(bitPattern: i.ad + UInt(i.of)), &r, n) else { continue }
+            guard hrd(UnsafeRawPointer(bitPattern: i.ad + UInt(i.of)), &r, n) else { i.ok = false; continue }
             if !i.ok { i.ls = r; i.ok = true; continue }
             if r == i.ls { continue }
             let t = trn()
@@ -97,7 +97,7 @@ final class IlWp {
                 if sp.count >= 5 { break }
             }
             let ov = fm(i, o), nv = fm(i, r)
-            var e: [String: Any] = ["t": Clk.sec(t), "k": "w", "c": i.cn, "f": i.fn, "o": Ut.hex(UInt(i.of)), "a": ov, "b": nv]
+            var e: [String: Any] = ["t": Clk.sec(t), "w": (Date().timeIntervalSince1970 * 1000).rounded() / 1000, "k": "w", "c": i.cn, "f": i.fn, "o": Ut.hex(UInt(i.of)), "a": ov, "b": nv, "obj": Ut.hex(i.ad)]
             if !sp.isEmpty { e["by"] = sp }
             lk.lock()
             i.ch.append(e)

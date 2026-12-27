@@ -45,7 +45,7 @@ final class DyAl {
         let mp = IlLv.map()
         var n = 0
         for t in IlSn.tgs().prefix(3) {
-            guard let e = IlCx.sh.ent(t), let d = ixcs(e.k, i2bs()) as? [String: Any] else { continue }
+            guard let e = IlCx.sh.ent(t), let d = Ut.gd([AnyHashable: Any](), { ixcs(e.k, i2bs()) }) as? [String: Any], !d.isEmpty else { continue }
             let lm = mp[e.nm] ?? [:]
             var pr = [String](), ot = [String]()
             for f in d["fl"] as? [[Any]] ?? [] {
@@ -118,7 +118,8 @@ final class DyAl {
             IlTc.sh.una()
         }
         var lv = [String: Any]()
-        if IlLv.sh.on { lv = IlLv.sh.stp() } else { IlLc.sh.end() }
+        if IlLv.sh.on { lv = IlLv.sh.stp() }
+        IlLc.sh.fin()
         var prof = [[String: Any]]()
         func tm(_ k: String, _ f: () -> Void) {
             let a = Date()

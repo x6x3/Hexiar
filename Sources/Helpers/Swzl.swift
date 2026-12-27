@@ -48,6 +48,12 @@ enum Ut {
         f.locale = Locale(identifier: "en_US_POSIX")
         return f.string(from: d)
     }
+    @discardableResult
+    static func gd<T>(_ d: T, _ f: () -> T) -> T {
+        var r = d
+        _ = sgd_blk { r = f() }
+        return r
+    }
     static func onM<T>(_ f: () -> T) -> T {
         Thread.isMainThread ? f() : DispatchQueue.main.sync(execute: f)
     }

@@ -23,8 +23,11 @@ final class DyRc {
     }()
     private var drp = 0
     private var byt = 0
-    private let mxe = 300_000
-    private let mxb = 128 * 1024 * 1024
+    private let mxe = 150_000
+    private let mxb = 64 * 1024 * 1024
+    private var mw: TimeInterval = 0
+    private var lor = ""
+    func mwn() { mw = ProcessInfo.processInfo.systemUptime + 6 }
     private(set) var sdt = Date()
     private var sUp: TimeInterval = 0
     private var tmr: DispatchSourceTimer?
@@ -65,8 +68,9 @@ final class DyRc {
         let sz = Ut.est(dtl) + 96
         let c = cat ?? DyRc.cats[type] ?? "other"
         lock.lock()
-        if !lv.pointee || evts.count >= mxe || byt + sz > mxb { drp += 1; lock.unlock(); return }
-        let t = (ProcessInfo.processInfo.systemUptime - sUp)
+        let up = ProcessInfo.processInfo.systemUptime
+        if !lv.pointee || evts.count >= mxe || byt + sz > mxb || up < mw { drp += 1; lock.unlock(); return }
+        let t = (up - sUp)
         evts.append(["t": (t * 1000).rounded() / 1000, "type": type, "cat": c, "detail": dtl])
         byt += sz
         lock.unlock()
@@ -88,6 +92,12 @@ final class DyRc {
         let r = UnsafeMutableRawPointer(b).assumingMemoryBound(to: UInt.self)
         return (0..<min(m, n)).map { r[$0] }
     }
+    static func dev() -> [String: Any] {
+        var u = utsname()
+        uname(&u)
+        let m = withUnsafePointer(to: &u.machine) { $0.withMemoryRebound(to: CChar.self, capacity: 64) { String(cString: $0) } }
+        return ["model": m, "os": UIDevice.current.systemVersion, "name": "redacted", "cores": ProcessInfo.processInfo.activeProcessorCount, "ramMB": ProcessInfo.processInfo.physicalMemory / 1_048_576]
+    }
     private var trm = false
     func die() {
         guard isr else { return }
@@ -97,6 +107,8 @@ final class DyRc {
         Asv.sh.end()
         DyAl.sh.die()
         IlLv.sh.die()
+        IlTc.sh.una()
+        IlLc.sh.fin()
         Aut.sh.die()
     }
     func sRec() {
@@ -109,9 +121,10 @@ final class DyRc {
         if !trm {
             trm = true
             NotificationCenter.default.addObserver(forName: UIApplication.willTerminateNotification, object: nil, queue: nil) { [weak self] _ in self?.die() }
+            NotificationCenter.default.addObserver(forName: UIApplication.didReceiveMemoryWarningNotification, object: nil, queue: nil) { [weak self] _ in self?.mwn() }
             NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: nil) { [weak self] _ in
                 guard let _ = self else { return }
-                IlLv.sh.wrr?.fsh()
+                IlLv.sh.wrr?.syn()
             }
         }
         let iv = Cfg.sh.ivl
@@ -211,7 +224,10 @@ final class DyRc {
             }
             var dump: [String: Any] = [
                 "meta": [
-                    "tool": "Hexiar", "type": "dynamic", "version": Cfg.ver,
+                    "tool": "Hexiar", "type": "dynamic", "version": Cfg.ver, "schema": 2,
+                    "epochStartMs": Int64(beg.timeIntervalSince1970 * 1000), "epochEndMs": Int64(end.timeIntervalSince1970 * 1000),
+                    "device": DyRc.dev(), "orientation": CpSt.ori(),
+                    "confidencePrior": ["il2cpp": Eng.sh.peek()?["il2cpp"] != nil ? 0.95 : 0.0, "uiCapture": 0.9, "fieldAccess": Cfg.sh.dFa ? 0.7 : 0.0, "deobf": 0.6],
                     "startedAt": Ut.iso(beg), "endedAt": Ut.iso(end),
                     "durationSeconds": end.timeIntervalSince(beg),
                     "interval": iv, "ticks": tk, "lite": lit,
@@ -238,6 +254,7 @@ final class DyRc {
                 ] as [String: Any]
             ]
             for (k, v) in Eng.sh.live() where k != "engines" && !(au && k == "trace") { dump[k] = v }
+            dump["captureEnd"] = CpSt.snp(6000)
             dump["summary"] = ["events": evs.count, "network": net.count, "categories": cats.mapValues { $0["count"] ?? 0 }]
             if au, let r = self.zex(dump, nl, net, beg, end, apd) {
                 Asv.sh.clr()
@@ -332,6 +349,12 @@ final class DyRc {
         let t0 = DispatchTime.now().uptimeNanoseconds
         guard isr else { tq.async { [weak self] in self?.vpd = false }; return }
         let s = VwDm.snf()
+        let sc = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
+        let ok = "\(sc?.interfaceOrientation.rawValue ?? 0)|\(Int(UIScreen.main.bounds.width))x\(Int(UIScreen.main.bounds.height))"
+        if ok != lor {
+            lor = ok
+            rec("orientation", CpSt.ori(), cat: "screen")
+        }
         var top: (String, String, String)?
         if let vc = VwDm.tvc() { top = (NSStringFromClass(type(of: vc)), vc.title ?? "", Ut.ptr(vc)) }
         let ms = Double(DispatchTime.now().uptimeNanoseconds - t0) / 1_000_000

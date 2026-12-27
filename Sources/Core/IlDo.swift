@@ -52,6 +52,16 @@ enum IlDo {
         guard IlDo.ascii(last), last.count > 2, !["String", "Int32", "Single", "Boolean", "Object", "Double", "Int64", "Byte", "Void"].contains(last) else { return nil }
         return (last, ls)
     }
+    static func obf(_ s: String) -> Bool {
+        if s.isEmpty { return false }
+        for u in s.unicodeScalars where u.value > 127 || u.value < 32 { return true }
+        return s.count >= 4 && s.allSatisfy { "Il1O0_".contains($0) }
+    }
+    static func uni(_ s: String) -> String {
+        var h: UInt32 = 2166136261
+        for u in s.unicodeScalars { h = (h ^ u.value) &* 16777619 }
+        return String(h, radix: 36).prefix(4).description
+    }
     static func ascii(_ s: String) -> Bool { !s.isEmpty && s.unicodeScalars.allSatisfy { $0.value < 128 } }
     static let kw: [(String, [String])] = [
         ("character", ["health", "hp", "damage", "respawn", "alive", "dead"]),

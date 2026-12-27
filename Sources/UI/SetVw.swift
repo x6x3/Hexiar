@@ -55,6 +55,8 @@ final class StVC: Sub, UITextFieldDelegate {
         stk.addArrangedSubview(swr("Class graph", "Relations to graph.json", s.dCg) { [s] in s.dCg = $0 })
         stk.addArrangedSubview(swr("Hook generator", "Hook templates in hooks folder", s.dHg) { [s] in s.dHg = $0 })
         stk.addArrangedSubview(swr("Readable dump", "Annotated dump.txt", s.dRd) { [s] in s.dRd = $0 })
+        stk.addArrangedSubview(swr("Field access", "Accessor read and write counts with threads", s.dFa) { [s] in s.dFa = $0 })
+        stk.addArrangedSubview(swr("Code slices", "Virtual addresses, slots and code bytes in dumps", s.dXt) { [s] in s.dXt = $0 })
         stk.addArrangedSubview(sgr("Performance", "Live sampling load", ["Light", "Full"], IlLv.sh.lt ? 0 : 1) { $0 == 0 ? (IlLv.sh.lt = true) : (IlLv.sh.lt = false) })
         stk.addArrangedSubview(tfc("Trace classes", "Methods to hook, comma-separated", "e.g. Player_move_c", s.tcm) { [s] in s.tcm = $0 })
         stk.addArrangedSubview(tfc("Local player path", "Class.field for local player", "WeaponManager.myPlayerMoveC", s.lcp) { [s] in s.lcp = $0 })

@@ -5,7 +5,7 @@ enum Fmt: String {
 }
 final class Cfg {
     static let sh = Cfg()
-    static let ver = "1.5.1"
+    static let ver = "1.6"
     private let d = UserDefaults.standard
     private func k(_ s: String) -> String { "Hexiar." + s }
     var aRec: Bool {
@@ -135,10 +135,12 @@ final class Cfg {
     var dLr: Bool { get { fg("dLr", true) } set { d.set(newValue, forKey: k("dLr")) } }
     var dDo: Bool { get { fg("dDo", true) } set { d.set(newValue, forKey: k("dDo")) } }
     var dCg: Bool { get { fg("dCg", true) } set { d.set(newValue, forKey: k("dCg")) } }
+    var dFa: Bool { get { fg("dFa", false) } set { d.set(newValue, forKey: k("dFa")) } }
+    var dXt: Bool { get { fg("dXt", true) } set { d.set(newValue, forKey: k("dXt")) } }
     var dHg: Bool { get { fg("dHg", false) } set { d.set(newValue, forKey: k("dHg")) } }
     var dRd: Bool { get { fg("dRd", true) } set { d.set(newValue, forKey: k("dRd")) } }
     func rst() {
-        for x in ["autoStart", "interval", "filter", "network", "proxy", "system", "format", "hook", "deep", "hookCap", "full", "jsHook", "socket", "autoSave", "autoSaveSec", "lite", "autoTrace", "autoStatic", "autoHook", "hideRec", "pnlW", "pnlH", "localPath", "trackAll", "methCls", "methMax", "methRate", "hookInvoke", "accessors", "bookmarks", "dMt", "dFw", "dPw", "dRp", "dLr", "dDo", "dCg", "dHg", "dRd"] { d.removeObject(forKey: k(x)) }
+        for x in ["autoStart", "interval", "filter", "network", "proxy", "system", "format", "hook", "deep", "hookCap", "full", "jsHook", "socket", "autoSave", "autoSaveSec", "lite", "autoTrace", "autoStatic", "autoHook", "hideRec", "pnlW", "pnlH", "localPath", "trackAll", "methCls", "methMax", "methRate", "hookInvoke", "accessors", "bookmarks", "dMt", "dFw", "dPw", "dRp", "dLr", "dDo", "dCg", "dHg", "dRd", "dFa", "dXt"] { d.removeObject(forKey: k(x)) }
     }
     var hrc: Bool {
         get { d.bool(forKey: k("hideRec")) }

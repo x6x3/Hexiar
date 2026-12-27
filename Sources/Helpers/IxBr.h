@@ -17,6 +17,10 @@ struct hx {
     int (*tty)(const void *);
     const void *(*cam)(const void *);
     int (*cah)(const void *, const void *);
+    int ko;
+    int kc;
+    int mk, mn, mf, xt;
+    uint64_t kv[512];
 };
 static inline struct hx * _Nonnull ixg(void) {
     static struct hx s;
@@ -45,6 +49,36 @@ static inline BOOL ixld(void) {
     ix.ok = 1;
     return YES;
 }
+static inline BOOL ixpt(const void * _Nullable p) {
+    uintptr_t v = (uintptr_t)p;
+    return v >= 0x100000000ull && v < 0x800000000000ull && !(v & 7);
+}
+static inline void ixcb(void) {
+    if (ix.kc) return;
+    if (!i2.rdy) return;
+    ix.kc = 1;
+    ix.ko = -1;
+    int ok = 0, tot = 0, off = 0;
+    for (NSDictionary *a in i2as()) {
+        const void *im = (const void *)(uintptr_t)[a[@"img"] unsignedLongLongValue];
+        size_t cc = i2ic(im);
+        for (size_t i = 0; i < cc && i < 3 && tot < 12; i++) {
+            const void *k = i2ik(im, i);
+            if (!k) continue;
+            tot++;
+            for (int o = 0x60; o <= 0xC0; o += 8) {
+                void *w = NULL;
+                if (hrd((const char *)k + o, &w, 8) && w == k) {
+                    if (!off) off = o;
+                    if (off == o) ok++;
+                    break;
+                }
+            }
+        }
+        if (tot >= 12) break;
+    }
+    if (off && ok >= 3 && ok * 10 >= tot * 7) ix.ko = off;
+}
 static inline NSString * _Nullable ixcn(const void * _Nullable k) {
     if (!k) return nil;
     void *np = NULL, *sp = NULL;
@@ -58,22 +92,72 @@ static inline NSString * _Nullable ixcn(const void * _Nullable k) {
     return n;
 }
 static inline const void * _Nullable ixok(const void * _Nullable o) {
-    if (!o) return NULL;
+    if (!o || !ixpt(o)) return NULL;
     void *k = NULL;
-    if (!hrd(o, &k, 8) || !k) return NULL;
-    return ixcn(k) ? k : NULL;
+    if (!hrd(o, &k, 8) || !k || !ixpt(k)) return NULL;
+    if (!ix.kc) ixcb();
+    uint32_t h = (uint32_t)(((uintptr_t)k >> 4) * 0x9E3779B1u) & 511;
+    if (ix.kv[h] == (uint64_t)(uintptr_t)k) return k;
+    if (ix.ko > 0) {
+        void *sf = NULL;
+        if (!hrd((const char *)k + ix.ko, &sf, 8) || sf != k) return NULL;
+        void *im = NULL;
+        if (!hrd(k, &im, 8) || !ixpt(im)) return NULL;
+    }
+    if (!ixcn(k)) return NULL;
+    ix.kv[h] = (uint64_t)(uintptr_t)k;
+    return k;
 }
 static inline const void * _Nullable ixcl(NSString * _Nonnull full) {
     if (!ixld() || !ix.cfn) return NULL;
+    static NSMutableDictionary *cc;
+    static NSObject *cl;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ cc = [NSMutableDictionary dictionary]; cl = [NSObject new]; });
+    NSNumber *hit;
+    @synchronized (cl) { hit = cc[full]; }
+    if (hit) return (const void *)(uintptr_t)hit.unsignedLongLongValue;
     NSRange r = [full rangeOfString:@"." options:NSBackwardsSearch];
     NSString *ns = r.location == NSNotFound ? @"" : [full substringToIndex:r.location];
     NSString *nm = r.location == NSNotFound ? full : [full substringFromIndex:r.location + 1];
     for (NSDictionary *a in i2as()) {
         const void *im = (const void *)(uintptr_t)[a[@"img"] unsignedLongLongValue];
         const void *k = ix.cfn(im, ns.UTF8String, nm.UTF8String);
-        if (k) return k;
+        if (k) {
+            @synchronized (cl) { cc[full] = @((unsigned long long)(uintptr_t)k); }
+            return k;
+        }
     }
     return NULL;
+}
+typedef struct { uint64_t k; uint64_t m; uint32_t pc; uint32_t h; char nm[28]; } ixmc_t;
+static inline uint32_t ixh(const char *a, const char *b, uint32_t pc) {
+    uint32_t h = 2166136261u ^ pc;
+    for (const char *c = a; c && *c; c++) h = (h ^ (uint8_t)*c) * 16777619u;
+    h = (h ^ 0x7f) * 16777619u;
+    for (const char *c = b; c && *c; c++) h = (h ^ (uint8_t)*c) * 16777619u;
+    return h ? h : 1;
+}
+static inline const void * _Nullable ixfm(const void * _Nullable k, const char * _Nonnull nm, uint32_t pc, const char * _Nullable p0);
+static inline const void * _Nullable ixfc(const void * _Nullable k, const char * _Nonnull nm, uint32_t pc, const char * _Nullable p0) {
+    static ixmc_t tb[256];
+    static pthread_mutex_t mu = PTHREAD_MUTEX_INITIALIZER;
+    if (!k || strlen(nm) >= 28) return ixfm(k, nm, pc, p0);
+    uint32_t h = ixh(nm, p0, pc) ^ (uint32_t)(((uintptr_t)k >> 4) * 0x9E3779B1u);
+    ixmc_t *e = &tb[h & 255];
+    pthread_mutex_lock(&mu);
+    if (e->h == h && e->k == (uint64_t)(uintptr_t)k && e->pc == pc && !strcmp(e->nm, nm)) {
+        uint64_t r = e->m;
+        pthread_mutex_unlock(&mu);
+        return (const void *)(uintptr_t)r;
+    }
+    pthread_mutex_unlock(&mu);
+    const void *m = ixfm(k, nm, pc, p0);
+    pthread_mutex_lock(&mu);
+    e->h = h; e->k = (uint64_t)(uintptr_t)k; e->pc = pc; e->m = (uint64_t)(uintptr_t)m;
+    strlcpy(e->nm, nm, sizeof(e->nm));
+    pthread_mutex_unlock(&mu);
+    return m;
 }
 static inline const void * _Nullable ixfm(const void * _Nullable k, const char * _Nonnull nm, uint32_t pc, const char * _Nullable p0) {
     for (int d = 0; k && d < 16; d++) {
@@ -96,11 +180,13 @@ static inline const void * _Nullable ixfm(const void * _Nullable k, const char *
 }
 static inline void * _Nullable ixiv(void * _Nullable o, const void * _Nullable k, const char * _Nonnull nm, uint32_t pc, const char * _Nullable p0, void * _Nullable * _Nullable a) {
     if (!ix.rin) return NULL;
-    const void *m = ixfm(k, nm, pc, p0);
+    if (o && !ixok(o)) return NULL;
+    const void *m = ixfc(k, nm, pc, p0);
     if (!m) return NULL;
     void *exc = NULL;
-    void *r = ix.rin(m, o, a, &exc);
-    return exc ? NULL : r;
+    int fl = 0;
+    void *r = sgd_inv((void *(*)(const void *, void *, void **, void **))ix.rin, m, o, a, &exc, &fl);
+    return (exc || fl) ? NULL : r;
 }
 static inline void * _Nullable ixio(void * _Nullable o, const char * _Nonnull nm, uint32_t pc, const char * _Nullable p0, void * _Nullable * _Nullable a) {
     const void *k = ixok(o);
@@ -177,9 +263,77 @@ static inline id _Nullable ixvl(const void * _Nullable a, int tt, NSString * _Nu
         }
     }
 }
+static inline void ixmo(void) {
+    if (ix.mk) return;
+    ix.mk = 1;
+    ix.mn = -1;
+    ix.mf = -1;
+    if (!i2.rdy || !i2.mflg || !i2.cmth || !i2.mnm) return;
+    int nv[8] = {0}, fv[48] = {0}, ns = 0, fs = 0;
+    for (NSDictionary *a in i2as()) {
+        const void *im = (const void *)(uintptr_t)[a[@"img"] unsignedLongLongValue];
+        size_t cc = i2ic(im);
+        for (size_t i = 0; i < cc && i < 40 && ns < 40; i++) {
+            const void *k = i2ik(im, i);
+            if (!k) continue;
+            void *it = NULL;
+            const void *m;
+            int c = 0;
+            while (c++ < 6 && (m = i2.cmth(k, &it)) && ns < 40) {
+                ns++;
+                const char *nm = i2.mnm(m);
+                for (int j = 0; j < 8; j++) {
+                    void *w = NULL;
+                    if (hrd((const char *)m + 8 + j * 8, &w, 8) && w == (void *)nm) nv[j]++;
+                }
+                uint32_t il = 0;
+                uint32_t fl = i2.mflg(m, &il);
+                if (!(fl & 0xFFFF) || !(fl & 0xF)) continue;
+                fs++;
+                for (int j = 0; j < 48; j++) {
+                    uint16_t w[2];
+                    if (hrd((const char *)m + 0x30 + j * 2, w, 4) && w[0] == (uint16_t)fl && w[1] == (uint16_t)il) fv[j]++;
+                }
+            }
+        }
+        if (ns >= 40) break;
+    }
+    int bj = -1, bn = 0;
+    for (int j = 0; j < 8; j++) if (nv[j] > bn) { bn = nv[j]; bj = j; }
+    if (bj >= 0 && bn * 10 >= ns * 8) ix.mn = 8 + bj * 8;
+    bj = -1; bn = 0;
+    for (int j = 0; j < 48; j++) if (fv[j] > bn) { bn = fv[j]; bj = j; }
+    if (bj >= 0 && fs > 4 && bn * 10 >= fs * 8) ix.mf = 0x30 + bj * 2;
+}
+static inline int ixsl(const void * _Nonnull m) {
+    if (ix.mf < 0) return -1;
+    uint16_t v = 0xFFFF;
+    if (!hrd((const char *)m + ix.mf + 4, &v, 2) || v == 0xFFFF) return -1;
+    return v;
+}
+static inline uint32_t ixtk(const void * _Nonnull m) {
+    uint32_t v = 0;
+    if (ix.mf < 4 || !hrd((const char *)m + ix.mf - 4, &v, 4)) return 0;
+    return v;
+}
+static inline uintptr_t ixvp(const void * _Nonnull m) {
+    void *p = NULL;
+    if (ix.mn != 0x18 || !hrd((const char *)m + 8, &p, 8)) return 0;
+    return (uintptr_t)p;
+}
+static inline NSString * _Nullable ixby(uintptr_t a, int n) {
+    uint8_t buf[64];
+    if (n > 64) n = 64;
+    while (n >= 4 && !hrd((const void *)a, buf, (size_t)n)) n -= 4;
+    if (n < 4) return nil;
+    char hx[129];
+    for (int i = 0; i < n; i++) snprintf(hx + i * 2, 3, "%02x", buf[i]);
+    return @(hx);
+}
 static inline NSDictionary * _Nonnull ixcd(const void * _Nonnull k, uintptr_t b) {
     NSMutableDictionary *d = [NSMutableDictionary dictionaryWithCapacity:14];
     ixld();
+    if (ix.xt) ixmo();
     d[@"namespace"] = i2s(i2.cns(k));
     d[@"name"] = i2s(i2.cnm(k));
     d[@"parent"] = i2kn(i2.cpar(k));
@@ -258,6 +412,30 @@ static inline NSDictionary * _Nonnull ixcd(const void * _Nonnull k, uintptr_t b)
             if (a) {
                 e[@"addr"] = [NSString stringWithFormat:@"0x%lx", (unsigned long)a];
                 if (b && a >= b) e[@"rva"] = i2ra(a, b);
+            }
+            if (ix.xt) {
+                int sl = ixsl(m);
+                if (sl >= 0) { e[@"slot"] = @(sl); e[@"voff"] = @(sl * 16); }
+                uint32_t tk = ixtk(m);
+                if (tk) e[@"token"] = [NSString stringWithFormat:@"0x%x", tk];
+                uintptr_t vp = ixvp(m);
+                if (vp) {
+                    e[@"vva"] = [NSString stringWithFormat:@"0x%lx", (unsigned long)vp];
+                    if (b && vp >= b) e[@"vrva"] = i2ra(vp, b);
+                    if (a) e[@"dv"] = @(vp == a ? 1 : 0);
+                }
+                NSString *by = a ? ixby(a, 32) : nil;
+                if (by) e[@"sl"] = by;
+                if (a) {
+                    uint32_t w = 0;
+                    if (hrd((const void *)a, &w, 4) && (w & 0xFC000000) == 0x14000000) {
+                        int64_t im = (int64_t)(w & 0x3FFFFFF);
+                        if (im & 0x2000000) im -= 0x4000000;
+                        uintptr_t tg = a + (uintptr_t)(im * 4);
+                        e[@"fwd"] = [NSString stringWithFormat:@"0x%lx", (unsigned long)tg];
+                        if (b && tg >= b) e[@"frva"] = i2ra(tg, b);
+                    }
+                }
             }
             [ms addObject:e];
         }
@@ -362,10 +540,10 @@ static inline NSArray * _Nonnull ixfi(const void * _Nonnull k, int mx) {
     if (!r) r = ixiv(NULL, oc, "FindObjectsOfTypeAll", 1, "System.Type", a1);
     if (!r) return o;
     uint64_t len = 0;
-    if (!hrd((const char *)r + 0x18, &len, 8) || len > 4096) return o;
+    if (!ixok(r) || !hrd((const char *)r + 0x18, &len, 8) || len > 4096) return o;
     for (uint64_t i = 0; i < len && (int)i < mx; i++) {
         void *p = NULL;
-        if (!hrd((const char *)r + 0x20 + i * 8, &p, 8) || !p) continue;
+        if (!hrd((const char *)r + 0x20 + i * 8, &p, 8) || !p || !ixok(p)) continue;
         [o addObject:@((unsigned long long)(uintptr_t)p)];
     }
     return o;
@@ -376,6 +554,7 @@ static inline NSDictionary * _Nonnull ixsn(void * _Nonnull o) {
     d[@"addr"] = [NSString stringWithFormat:@"0x%lx", (unsigned long)o];
     NSMutableDictionary *fv = [NSMutableDictionary dictionary];
     const void *k = k0;
+    if (!k0) { d[@"fields"] = fv; return d; }
     for (int dp = 0; k && dp < 24; dp++) {
         void *it = NULL;
         const void *f;
@@ -431,16 +610,39 @@ static inline NSDictionary * _Nonnull ixcp(void * _Nonnull c) {
     }
     return d;
 }
-static inline void ixtr(void * _Nonnull tr, int dp, int * _Nonnull bud, NSMutableArray * _Nonnull out, void * _Nullable ct) {
+static inline BOOL ixtf(void * _Nonnull tr) {
+    const void *k = ixok(tr);
+    if (!k) return NO;
+    for (int d = 0; k && d < 6; d++) {
+        const char *n = i2.cnm(k);
+        if (n && strcmp(n, "Transform") == 0) {
+            const char *s = i2.cns(k);
+            return s && strcmp(s, "UnityEngine") == 0;
+        }
+        k = i2.cpar(k);
+    }
+    return NO;
+}
+static inline BOOL ixdd(const void * _Nonnull o) {
+    uint64_t c = 0;
+    return hrd((const char *)o + 0x10, &c, 8) && c != 0;
+}
+static inline void ixtr(void * _Nonnull tr, int dp, int * _Nonnull bud, NSMutableArray * _Nonnull out, void * _Nullable ct, NSMutableSet * _Nonnull seen) {
     if (dp > 5 || (*bud)-- <= 0) return;
+    NSNumber *sk = @((unsigned long long)(uintptr_t)tr);
+    if ([seen containsObject:sk]) return;
+    [seen addObject:sk];
+    if (!ixtf(tr) || !ixdd(tr)) return;
     NSMutableDictionary *e = [NSMutableDictionary dictionary];
     e[@"depth"] = @(dp);
     NSString *nm = ixst(ixio(tr, "get_name", 0, NULL, NULL));
     e[@"name"] = nm ?: @"?";
     id lp = ixbf(ixio(tr, "get_localPosition", 0, NULL, NULL), 3);
     if (lp) e[@"lpos"] = lp;
-    id wp = ixbf(ixio(tr, "get_position", 0, NULL, NULL), 3);
-    if (wp) e[@"wpos"] = wp;
+    if (dp == 0) {
+        id wp = ixbf(ixio(tr, "get_position", 0, NULL, NULL), 3);
+        if (wp) e[@"wpos"] = wp;
+    }
     id ls = ixbf(ixio(tr, "get_localScale", 0, NULL, NULL), 3);
     if (ls) e[@"lscl"] = ls;
     void *go = ixio(tr, "get_gameObject", 0, NULL, NULL);
@@ -455,11 +657,11 @@ static inline void ixtr(void * _Nonnull tr, int dp, int * _Nonnull bud, NSMutabl
             void *a1[1] = {ct};
             void *arr = ixio(tr, "GetComponents", 1, "System.Type", a1);
             uint64_t len = 0;
-            if (arr && hrd((const char *)arr + 0x18, &len, 8) && len <= 64) {
+            if (arr && ixok(arr) && hrd((const char *)arr + 0x18, &len, 8) && len <= 64) {
                 NSMutableArray *cs = [NSMutableArray array];
                 for (uint64_t i = 0; i < len; i++) {
                     void *c = NULL;
-                    if (!hrd((const char *)arr + 0x20 + i * 8, &c, 8) || !c) continue;
+                    if (!hrd((const char *)arr + 0x20 + i * 8, &c, 8) || !c || !ixok(c) || !ixdd(c)) continue;
                     [cs addObject:ixcp(c)];
                 }
                 if (cs.count) e[@"comps"] = cs;
@@ -473,7 +675,7 @@ static inline void ixtr(void * _Nonnull tr, int dp, int * _Nonnull bud, NSMutabl
     for (int32_t i = 0; i < cc; i++) {
         void *a[1] = {&i};
         void *ch = ixio(tr, "GetChild", 1, "System.Int32", a);
-        if (ch) ixtr(ch, dp + 1, bud, out, ct);
+        if (ch) ixtr(ch, dp + 1, bud, out, ct, seen);
     }
 }
 static inline NSArray * _Nonnull ixhr(void * _Nonnull o) {
@@ -483,7 +685,7 @@ static inline NSArray * _Nonnull ixhr(void * _Nonnull o) {
     const void *cc = ixcl(@"UnityEngine.Component");
     void *ct = (cc && ix.tob && ix.cty) ? ix.tob(ix.cty(cc)) : NULL;
     int bud = 160;
-    ixtr(tr, 0, &bud, out, ct);
+    ixtr(tr, 0, &bud, out, ct, [NSMutableSet set]);
     return out;
 }
 static inline NSDictionary * _Nonnull ixrp(double lim) {
