@@ -105,7 +105,7 @@ final class IlLv {
         w.setEventHandler { [weak self] in self?.pul() }
         w.resume()
         fw = w
-        NotificationCenter.default.post(name: .rcc, object: nil)
+        Ut.mp(.rcc)
     }
     func rfn() {
         zc.removeAll()
@@ -406,7 +406,7 @@ final class IlLv {
         wr = nil
         ob.removeAll()
         IlLc.sh.fin()
-        NotificationCenter.default.post(name: .rcc, object: nil)
+        Ut.mp(.rcc)
         return s
     }
     static func map() -> [String: [String: String]] {

@@ -164,7 +164,7 @@ final class MsEn {
         fl.unlock()
         _ = mse_wr(addr, b, Int32(b.count))
         tmr()
-        NotificationCenter.default.post(name: .frz, object: nil)
+        Ut.mp(.frz)
         return true
     }
     func frzCur(addr: UInt64, typ: SrTp, ln: Int? = nil) -> Bool {
@@ -174,7 +174,7 @@ final class MsEn {
         fz[addr] = Fz(typ: typ, dat: b, exp: Date().addingTimeInterval(MsEn.ttl))
         fl.unlock()
         tmr()
-        NotificationCenter.default.post(name: .frz, object: nil)
+        Ut.mp(.frz)
         return true
     }
     func ufrz(addr: UInt64) {
@@ -183,7 +183,7 @@ final class MsEn {
         let e = fz.isEmpty
         fl.unlock()
         if e { stpT() }
-        NotificationCenter.default.post(name: .frz, object: nil)
+        Ut.mp(.frz)
     }
     func ufrzAll() {
         fl.lock()
@@ -191,7 +191,7 @@ final class MsEn {
         fz.removeAll()
         fl.unlock()
         stpT()
-        if had { NotificationCenter.default.post(name: .frz, object: nil) }
+        if had { Ut.mp(.frz) }
     }
     func isFz(_ a: UInt64) -> Bool { fl.lock(); defer { fl.unlock() }; return fz[a] != nil }
     func left(_ a: UInt64) -> Int {
@@ -243,7 +243,7 @@ final class MsEn {
         let empty = fz.isEmpty
         fl.unlock()
         if empty { stpT() }
-        NotificationCenter.default.post(name: .frz, object: nil)
+        Ut.mp(.frz)
     }
     func frzAll(_ rows: [SrRes]) -> Int {
         var n = 0

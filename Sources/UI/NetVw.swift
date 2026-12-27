@@ -251,7 +251,7 @@ final class NtVC: Sub, UITableViewDataSource, UITableViewDelegate, UISearchBarDe
         if !Cfg.sh.non { NtIn.sh.frc = false }
         Hpt.tap()
         sty()
-        NotificationCenter.default.post(name: .ntu, object: nil)
+        Ut.mp(.ntu)
     }
     @objc private func chg() {
         guard !pend else { return }

@@ -332,7 +332,7 @@ final class NLog {
         npl.unlock()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [self] in
             npl.lock(); npd = false; npl.unlock()
-            NotificationCenter.default.post(name: .ntu, object: nil)
+            Ut.mp(.ntu)
         }
     }
 }

@@ -172,7 +172,7 @@ final class DyRc {
         t.resume()
         tmr = t
         Asv.sh.beg()
-        NotificationCenter.default.post(name: .rcc, object: nil)
+        Ut.mp(.rcc)
     }
     func eRec(cpl: @escaping (URL?, String?) -> Void) {
         guard isr else { cpl(nil, nil); return }
@@ -194,7 +194,7 @@ final class DyRc {
         lock.unlock()
         Hk.act = false
         NtIn.sh.frc = false
-        NotificationCenter.default.post(name: .rcc, object: nil)
+        Ut.mp(.rcc)
         let beg = sdt
         let end = Date()
         let iv = ivl, lit = lt

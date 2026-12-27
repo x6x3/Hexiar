@@ -130,7 +130,7 @@ final class IlTc {
         t.resume()
         tm = t
         IlLc.sh.beg()
-        NotificationCenter.default.post(name: .rcc, object: nil)
+        Ut.mp(.rcc)
     }
     static func big(_ a: UInt) -> Bool {
         guard let p = UnsafePointer<UInt32>(bitPattern: a) else { return false }
@@ -299,7 +299,7 @@ final class IlTc {
         if let x = try? JSONSerialization.data(withJSONObject: o, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]) { try? x.write(to: u.appendingPathComponent("il2trace_sum_\(Ut.stp()).json")) }
         if !rd.isEmpty { FlMg.sh.save(pfx: "il2trace_read", cont: rd.joined(separator: "\n"), ext: "txt") }
         IlLc.sh.fin()
-        NotificationCenter.default.post(name: .rcc, object: nil)
+        Ut.mp(.rcc)
         return o
     }
     func una() {

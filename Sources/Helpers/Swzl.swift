@@ -54,6 +54,10 @@ enum Ut {
         _ = sgd_blk { r = f() }
         return r
     }
+    static func mp(_ n: Notification.Name) {
+        if Thread.isMainThread { NotificationCenter.default.post(name: n, object: nil) }
+        else { DispatchQueue.main.async { NotificationCenter.default.post(name: n, object: nil) } }
+    }
     static func onM<T>(_ f: () -> T) -> T {
         Thread.isMainThread ? f() : DispatchQueue.main.sync(execute: f)
     }

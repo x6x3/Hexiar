@@ -17,7 +17,7 @@ final class Flex {
     weak var ref: UIView?
     var on = false { didSet { post() } }
     var xp = Set<ObjectIdentifier>()
-    private func post() { NotificationCenter.default.post(name: .fxc, object: nil) }
+    private func post() { Ut.mp(.fxc) }
     func pick(_ p: CGPoint) {
         let ws = VwDm.wins().sorted { $0.windowLevel.rawValue > $1.windowLevel.rawValue }
         for w in ws where !w.isHidden {

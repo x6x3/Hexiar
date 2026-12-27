@@ -567,7 +567,7 @@ final class OvRt: UIViewController {
         view.setNeedsLayout()
         view.layoutIfNeeded()
         flx.setNeedsDisplay()
-        NotificationCenter.default.post(name: .fxc, object: nil)
+        Ut.mp(.fxc)
     }
     private func sfr() -> CGRect {
         let b = view.bounds, s = view.safeAreaInsets
@@ -715,7 +715,7 @@ final class OvRt: UIViewController {
         case "d": opn(); if nav.viewControllers.count > 1 { nav.popToRootViewController(animated: false) }; pan0.runS()
         case "r": pan0.togR()
         case "n": show(NtVC())
-        case "f": Flex.sh.on.toggle(); Hpt.tap(); NotificationCenter.default.post(name: .fxc, object: nil); if Flex.sh.on { cls() }
+        case "f": Flex.sh.on.toggle(); Hpt.tap(); Ut.mp(.fxc); if Flex.sh.on { cls() }
         case "b": show(BrVC(nil))
         case ",": show(StVC())
         case "o": tgl()
