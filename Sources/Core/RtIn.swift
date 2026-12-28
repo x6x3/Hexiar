@@ -271,36 +271,21 @@ enum RtIn {
             }
             free(UnsafeMutableRawPointer(mutating: l))
         }
-        if out.isEmpty {
-            var cn = Int32(tot)
-            let buf = UnsafeMutablePointer<AnyClass?>.allocate(capacity: max(tot, 1))
-            cn = objc_getClassList(AutoreleasingUnsafeMutablePointer(buf), cn)
-            for i in 0..<Int(cn) {
-                guard let c = buf[i], let im = class_getImageName(c) else { continue }
-                let p = String(cString: im)
-                if Ut.isMe(p) || (isy(p) && !all) { continue }
-                let name = NSStringFromClass(c)
-                if !pfx.isEmpty && !pfx.contains(where: { name.hasPrefix($0) || p.localizedCaseInsensitiveContains($0) }) { continue }
-                add(name)
+        func ecl(_ ok: (String) -> Bool) {
+            for i in 0..<_dyld_image_count() {
+                guard let c = _dyld_get_image_name(i) else { continue }
+                let p = String(cString: c)
+                if ok(p) { (hicl(p) as? [String] ?? []).forEach { add($0) } }
             }
-            buf.deallocate()
+        }
+        if out.isEmpty {
+            ecl { p in !Ut.isMe(p) && (!isy(p) || all) && (pfx.isEmpty || pfx.contains { p.localizedCaseInsensitiveContains($0) }) }
         }
         diag["scopeImages"] = scp().count
         diag["fromScope"] = out.count
         if out.count < 50 {
-            var cn = Int32(tot)
-            let buf = UnsafeMutablePointer<AnyClass?>.allocate(capacity: max(tot, 1))
-            cn = objc_getClassList(AutoreleasingUnsafeMutablePointer(buf), cn)
-            var sn2 = 0, nim = 0, app = 0
-            for i in 0..<Int(cn) {
-                guard let c = buf[i] else { continue }
-                sn2 += 1
-                guard let im = class_getImageName(c) else { nim += 1; continue }
-                let p = String(cString: im)
-                if isa(p) || hhmp(p) { app += 1; addC(c) }
-            }
-            buf.deallocate()
-            diag["listClasses"] = sn2; diag["noImage"] = nim; diag["appClasses"] = app; diag["afterList"] = out.count
+            ecl { p in isa(p) || hhmp(p) }
+            diag["afterList"] = out.count
         }
         out.sort { ($0["name"] as? String ?? "") < ($1["name"] as? String ?? "") }
         return (out, tot)
@@ -362,6 +347,17 @@ enum Rndr {
         case .json: return js(dump)
         case .text: return txt(dump)
         }
+    }
+    static func dat(_ obj: Any) -> Data? {
+        let op: JSONSerialization.WritingOptions = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+        guard JSONSerialization.isValidJSONObject(obj) else { return nil }
+        if var d = obj as? [String: Any], let en = d.removeValue(forKey: "engines"), !d.isEmpty,
+           let a = try? JSONSerialization.data(withJSONObject: ["engines": en], options: op), let b = try? JSONSerialization.data(withJSONObject: d, options: op), a.count > 4, b.count > 4 {
+            var o = Data(capacity: a.count + b.count)
+            o.append(a.prefix(a.count - 2)); o.append(Data(",".utf8)); o.append(b.dropFirst(1))
+            return o
+        }
+        return try? JSONSerialization.data(withJSONObject: obj, options: op)
     }
     static func js(_ obj: Any) -> String {
         if var d = obj as? [String: Any], let en = d.removeValue(forKey: "engines"), !d.isEmpty, d.count < 200 {

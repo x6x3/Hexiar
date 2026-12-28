@@ -24,7 +24,7 @@ final class IlLc {
         if adr != 0 { lst = adr }
         adr = 0; rs = []
         var z: UInt64 = 0
-        trh_loc(&z, 0)
+        hloc(&z, 0)
     }
     func fin() {
         if !IlLv.sh.on && !IlTc.sh.on { end() }
@@ -39,7 +39,7 @@ final class IlLc {
             if l.count < 64 { l.append(n.uint64Value) }
         }
         rs = s
-        trh_loc(&l, UInt32(l.count))
+        hloc(&l, UInt32(l.count))
         IlWp.sh.reb()
     }
     func res() {
@@ -59,7 +59,7 @@ final class IlLc {
             if IlLv.sh.on { IlLv.sh.rfn() }
             cn = p.flatMap { ixok($0) }.flatMap { ixcn($0) } ?? ""
         }
-        guard let q = p else { rs = []; var z: UInt64 = 0; trh_loc(&z, 0); return }
+        guard let q = p else { rs = []; var z: UInt64 = 0; hloc(&z, 0); return }
         rfs(q)
     }
 }

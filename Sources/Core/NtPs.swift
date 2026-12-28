@@ -303,7 +303,7 @@ final class NtPs {
             DyRc.sh.rec("network", [
                 "id": e.id, "correlationId": e.cid, "method": e.mtd, "url": e.url, "host": e.host,
                 "status": e.code ?? 0, "durationMs": Int((e.dur ?? 0) * 1000),
-                "ttfbMs": e.tm["ttfbMs"] ?? 0, "bytes": e.rsSz, "error": e.error ?? "", "redirectedFrom": e.rdf ?? 0
+                "ttfbMs": e.tm["ttfbMs"] ?? 0, "bytes": e.rsSz, "error": e.err ?? "", "redirectedFrom": e.rdf ?? 0
             ])
         }
     }

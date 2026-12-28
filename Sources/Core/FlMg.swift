@@ -30,6 +30,16 @@ final class FlMg {
             return DFil(url: u, size: Int64(v?.fileSize ?? 0), date: v?.contentModificationDate ?? .distantPast)
         }.sorted { $0.date > $1.date }
     }
+    func all(_ l: [URL], _ done: @escaping (URL?) -> Void) {
+        Xp.beg("Exporting \(l.count) files")
+        DispatchQueue.global(qos: .userInitiated).async {
+            let z = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("hexiar_all_\(Ut.stp()).zip")
+            for u in (try? FileManager.default.contentsOfDirectory(at: z.deletingLastPathComponent(), includingPropertiesForKeys: nil)) ?? [] where u.lastPathComponent.hasPrefix("hexiar_all_") { try? FileManager.default.removeItem(at: u) }
+            let ok = Zp.mk(l.map { ($0.lastPathComponent, $0) }, to: z) { Xp.set($0) }
+            Xp.end(ok ? "\(l.count) files exported" : "Export failed", ok)
+            DispatchQueue.main.async { done(ok ? z : nil) }
+        }
+    }
     func dlt(_ url: URL) { try? FileManager.default.removeItem(at: url) }
     func prev(_ url: URL, mx: Int = 200_000) -> String {
         if url.pathExtension == "zip" {

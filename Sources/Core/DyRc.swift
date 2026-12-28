@@ -22,6 +22,8 @@ final class DyRc {
         return p
     }()
     private var drp = 0
+    private var bgn = 0
+    private static let bgt: Set<String> = ["classScan", "memory", "threads"]
     private var byt = 0
     private let mxe = 150_000
     private let mxb = 64 * 1024 * 1024
@@ -54,14 +56,13 @@ final class DyRc {
     static let cats: [String: String] = [
         "touch": "input", "event": "input", "control": "input", "gesture": "input",
         "topViewController": "screen", "viewDelta": "screen",
-        "method": "method", "api": "api", "network": "network", "websocket": "network",
+        "method": "method", "watch": "watch", "api": "api", "network": "network", "websocket": "network",
         "notification": "notification", "classesLoaded": "class", "imageLoaded": "class",
         "classScan": "scan", "hermes": "scan", "memory": "resource", "threads": "resource", "lifecycle": "lifecycle",
-        "phase": "trace", "autoEvent": "trace",
-        "start": "meta", "stop": "meta"
+                "start": "meta", "stop": "meta"
     ]
     var isr: Bool { lv.pointee }
-    var evc: Int { lock.lock(); defer { lock.unlock() }; return evts.count }
+    var evc: Int { lock.lock(); defer { lock.unlock() }; return evts.count - bgn }
     var elp: TimeInterval { isr ? ProcessInfo.processInfo.systemUptime - sUp : 0 }
     func rec(_ type: String, _ dtl: [String: Any], cat: String? = nil) {
         guard lv.pointee else { return }
@@ -73,6 +74,7 @@ final class DyRc {
         let t = (up - sUp)
         evts.append(["t": (t * 1000).rounded() / 1000, "type": type, "cat": c, "detail": dtl])
         byt += sz
+        if DyRc.bgt.contains(type) { bgn += 1 }
         lock.unlock()
     }
     func snp(_ from: Int, _ wait: TimeInterval) -> DSn? {
@@ -131,7 +133,7 @@ final class DyRc {
         let lit = Cfg.sh.lit
         let deep = Cfg.sh.deep
         lock.lock()
-        evts.removeAll(); drp = 0; byt = 0; tks = 0
+        evts.removeAll(); drp = 0; byt = 0; tks = 0; bgn = 0
         sdt = Date()
         sUp = ProcessInfo.processInfo.systemUptime
         ivl = iv; lt = lit
@@ -176,6 +178,11 @@ final class DyRc {
     }
     func eRec(cpl: @escaping (URL?, String?) -> Void) {
         guard isr else { cpl(nil, nil); return }
+        Xp.beg("Saving recording")
+        let cpl: (URL?, String?) -> Void = { u, p in
+            Xp.end(u == nil ? "Export failed" : "Recording saved", u != nil)
+            cpl(u, p)
+        }
         tmr?.cancel(); tmr = nil
         Asv.sh.end()
         let au = Aut.sh.isOn
@@ -201,6 +208,8 @@ final class DyRc {
         DispatchQueue.global(qos: .userInitiated).async { [self] in
             bg.sync {}
             tq.sync {}
+            let hks = Hk.top()
+            let wts = au ? Aut.sh.wts() : []
             Hk.uns()
             let sc = scnd
             let nl = NLog.sh.ents(snc: beg)
@@ -240,7 +249,11 @@ final class DyRc {
                 "initialViewHierarchy": tree,
                 "categories": cats,
                 "timeline": tml,
-                "events": evs,
+                "events": evs.filter { !DyRc.bgt.contains($0["type"] as? String ?? "") },
+                "classes": evs.filter { $0["type"] as? String == "classScan" },
+                "samples": evs.filter { let t = $0["type"] as? String; return t == "memory" || t == "threads" },
+                "hooks": hks,
+                "watches": wts,
                 "network": net,
                 "byDomain": NLog.sh.grp(nl),
                 "networkDiag": NtIn.sh.diag(),
@@ -254,7 +267,9 @@ final class DyRc {
                 ] as [String: Any]
             ]
             for (k, v) in Eng.sh.live() where k != "engines" && !(au && k == "trace") { dump[k] = v }
+            Xp.set(0.1, "Capturing screen")
             dump["captureEnd"] = CpSt.snp(6000)
+            Xp.set(0.15, "Writing recording")
             dump["summary"] = ["events": evs.count, "network": net.count, "categories": cats.mapValues { $0["count"] ?? 0 }]
             if au, let r = self.zex(dump, nl, net, beg, end, apd) {
                 Asv.sh.clr()
@@ -276,7 +291,7 @@ final class DyRc {
                 }
                 fl += DyAl.sh.end(dir)
                 let zu = FlMg.sh.dir.appendingPathComponent("hexiar_dump_\(Ut.stp(end)).zip")
-                let ok = Zp.mk(fl, to: zu)
+                let ok = Zp.mk(fl, to: zu) { Xp.set(0.65 + 0.35 * $0, "Compressing") }
                 try? FileManager.default.removeItem(at: dir)
                 if ok { Asv.sh.clr() }
                 DispatchQueue.main.async { cpl(ok ? zu : nil, String(text.prefix(200_000))) }
@@ -298,23 +313,26 @@ final class DyRc {
         for k in ["network", "byDomain", "networkDiag", "networkExtra", "trace"] { rc.removeValue(forKey: k) }
         rc["autoTrace"] = au.brf()
         au.put("recording.json", rc, dir, &fl)
+        Xp.set(0.22, "Writing network")
         var nj = NLog.sh.exp(nl)
         nj["socketTraffic"] = NtSk.pkt()
         au.put("network.json", nj, dir, &fl)
         au.put("network.har", NLog.sh.har(nl), dir, &fl)
+        Xp.set(0.28, "Collecting traces")
         let il = DyAl.sh.end(dir)
+        Xp.set(0.35)
         var md = (dump["meta"] as? [String: Any]) ?? [:]
         md["engines"] = Eng.sh.eng()
         md["networkRequests"] = net.count
         md["toolVersion"] = Cfg.ver
         let r = au.fin(dir, md, apd, end)
-        fl += r.files
+        fl += r.fls
         fl += il
         let ord = ["recording.json", "network.json", "network.har", "static.json", "summary.json", "methods.jsonl", "fields.jsonl", "pointers.json", "rpc.json", "graph.json", "deobf.json", "deobf_conf.json", "dump.txt", "profile.json", "trace.json", "frequency.json", "hp_analysis.json", "gold_analysis.json",
                    "cooldown_analysis.json", "position_analysis.json", "pointer_tree.json", "memory_watches.json", "summary.txt", "metadata.json"]
         fl.sort { (ord.firstIndex(of: $0.0) ?? 99) < (ord.firstIndex(of: $1.0) ?? 99) }
         let zu = FlMg.sh.dir.appendingPathComponent("hexiar_dump_\(Ut.stp(end)).zip")
-        let ok = Zp.mk(fl, to: zu)
+        let ok = Zp.mk(fl, to: zu) { Xp.set(0.65 + 0.35 * $0, "Compressing") }
         try? FileManager.default.removeItem(at: dir)
         return ok ? (zu, r.text) : nil
     }
@@ -443,7 +461,7 @@ final class DyRc {
             let busy = ts.filter { ($0["cpu"] as? Double ?? 0) > 1 }.count
             if ts.count != lThr || busy > 0 {
                 lThr = ts.count
-                rec("threads", ["count": ts.count, "busy": busy, "threads": ts])
+                rec("threads", ["count": ts.count, "busy": busy, "threads": ts.filter { ($0["cpu"] as? Double ?? 0) > 1 }])
             }
         }
         if Cfg.sh.deep, !lt || full { scan(lt ? 0.05 : 0.03) }
@@ -474,6 +492,16 @@ enum Hk {
         }
     }
     private static var all = [Cn]()
+    private static let sdk = ["SafeDK", "AppLovin", "ALSdk", "ALAd", "MAAd", "AppsFlyer", "FIR", "GAD", "GUL", "Vungle", "BUAd", "MTG", "UADS", "FBSDK", "FBAd", "ADJ", "ISAd", "IronSource", "OMID"]
+    static func top() -> [[String: Any]] {
+        lock.lock()
+        let l = all
+        lock.unlock()
+        return l.filter { $0.n > 0 }.sorted { $0.n > $1.n }.prefix(500).compactMap { c in
+            guard let t = c.tgt, let s = c.sel else { return nil }
+            return ["call": "\(class_isMetaClass(t) ? "+" : "-")[\(NSStringFromClass(t)) \(NSStringFromSelector(s))]", "hits": c.n, "capped": c.off]
+        }
+    }
     static func uns() {
         lock.lock()
         let l = all
@@ -497,6 +525,8 @@ enum Hk {
     }
     static func ins(_ cls: AnyClass) {
         if let p = class_getImageName(cls), RtIn.isy(String(cString: p)) { return }
+        let cnm = NSStringFromClass(cls)
+        if sdk.contains(where: { cnm.hasPrefix($0) }) { return }
         for meta in [false, true] {
             guard let t: AnyClass = meta ? hmcl(cls) : cls else { continue }
             var n: UInt32 = 0
@@ -586,6 +616,7 @@ enum Hk {
 }
 enum Trc {
     private static var isIn = false
+    private static var mvt = [UInt: TimeInterval]()
     static func ini() {
         guard !isIn else { return }
         isIn = true
@@ -677,7 +708,14 @@ enum Trc {
             for t in e.allTouches ?? [] {
                 if let w = t.window, w is OvWn { continue }
                 let p = t.location(in: nil)
-                Aut.sh.tch(t.phase, Double(p.x), Double(p.y), UInt(bitPattern: Unmanaged.passUnretained(t).toOpaque()))
+                let tid = UInt(bitPattern: Unmanaged.passUnretained(t).toOpaque())
+                Aut.sh.tch(t.phase, Double(p.x), Double(p.y), tid)
+                if t.phase == .stationary { continue }
+                if t.phase == .moved {
+                    let now = ProcessInfo.processInfo.systemUptime
+                    if now - (mvt[tid] ?? 0) < 0.1 { continue }
+                    mvt[tid] = now
+                } else if t.phase == .ended || t.phase == .cancelled { mvt[tid] = nil }
                 var d: [String: Any] = [
                     "phase": ["began", "moved", "stationary", "ended", "cancelled", "regionEntered", "regionMoved", "regionExited"][min(t.phase.rawValue, 7)],
                     "x": Double(p.x).rounded(), "y": Double(p.y).rounded(),
@@ -705,7 +743,7 @@ enum Trc {
     static func gest(_ g: UIGestureRecognizer, _ s: Int) {
         guard DyRc.sh.isr, !(g.view is OvWn), !(g.view?.window is OvWn) else { return }
         let gn = NSStringFromClass(type(of: g))
-        if gn.hasPrefix("_UISystemGesture") || gn.hasPrefix("_UIKeyboard") { return }
+        if gn.hasPrefix("_UISystemGesture") || gn.hasPrefix("_UIKeyboard") || s == 0 || s == 5 { return }
         var d: [String: Any] = [
             "class": NSStringFromClass(type(of: g)), "address": Ut.ptr(g),
             "state": ["possible", "began", "changed", "ended", "cancelled", "failed"][max(0, min(s, 5))],
@@ -719,7 +757,8 @@ enum Trc {
         DyRc.sh.rec("gesture", d)
     }
     static func note(_ name: String, _ obj: Any?, _ info: [AnyHashable: Any]?) {
-        guard DyRc.sh.isr, !name.hasPrefix("Hexiar.") else { return }
+        guard DyRc.sh.isr, !name.hasPrefix("Hexiar."), name != "NSUserDefaultsDidChangeNotification", !name.hasPrefix("UIViewAnimationDid"), !name.hasPrefix("_UIWindowSystemGesture") else { return }
+        if let o = obj, o is OvWn { return }
         var d: [String: Any] = ["name": name]
         if let o = obj { d["object"] = String(describing: type(of: o)) }
         if let i = info, !i.isEmpty {

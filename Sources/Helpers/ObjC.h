@@ -59,29 +59,29 @@ static inline BOOL hcin(Class _Nonnull cls) {
 static inline unsigned int hmth(Class _Nonnull cls, Method _Nullable * _Nullable * _Nonnull out) {
     *out = NULL;
     if (!hcin(cls)) return 0;
-    unsigned int count = 0;
-    *out = class_copyMethodList(cls, &count);
-    return count;
+    unsigned int cnt = 0;
+    *out = class_copyMethodList(cls, &cnt);
+    return cnt;
 }
 static inline unsigned int hprp(Class _Nonnull cls, objc_property_t _Nullable * _Nullable * _Nonnull out) {
-    unsigned int count = 0;
+    unsigned int cnt = 0;
     @try {
-        *out = class_copyPropertyList(cls, &count);
+        *out = class_copyPropertyList(cls, &cnt);
     } @catch (__unused NSException *e) {
         *out = NULL;
-        count = 0;
+        cnt = 0;
     }
-    return count;
+    return cnt;
 }
 static inline unsigned int hivr(Class _Nonnull cls, Ivar _Nullable * _Nullable * _Nonnull out) {
-    unsigned int count = 0;
+    unsigned int cnt = 0;
     @try {
-        *out = class_copyIvarList(cls, &count);
+        *out = class_copyIvarList(cls, &cnt);
     } @catch (__unused NSException *e) {
         *out = NULL;
-        count = 0;
+        cnt = 0;
     }
-    return count;
+    return cnt;
 }
 static inline BOOL hswc(Class _Nonnull cls) {
     uintptr_t bits = *(uintptr_t *)((char *)(__bridge void *)cls + 32);
@@ -250,7 +250,7 @@ static inline id _Nullable hxw3(id _Nullable h, hxb3 _Nonnull pre) {
     hxb3 o = (hxb3)h;
     return [^(id a, id b, id c) { pre(a, b, c); o(a, b, c); } copy];
 }
-static inline BOOL hxtry(void (NS_NOESCAPE ^ _Nonnull f)(void)) {
+static inline BOOL hxt(void (NS_NOESCAPE ^ _Nonnull f)(void)) {
     @try { f(); return YES; } @catch (NSException *e) { return NO; }
 }
 static inline NSArray * _Nonnull hthr(void) {

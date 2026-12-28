@@ -5,8 +5,6 @@ final class Panl: UIViewController {
     private var dmpC: GCrd!
     private var netC: GCrd!
     private let rBtn = PBtn()
-    private let nBtn = PBtn()
-    private let fBtn = PBtn()
     private var flxC: GCrd!
     private var rcvC: GCrd!
     private var uTmr: Timer?
@@ -16,47 +14,43 @@ final class Panl: UIViewController {
         super.viewDidLoad()
         view.backgroundColor = .clear
         title = "Hexiar"
-        let dump = GCrd(icon: "doc.text.magnifyingglass", ttl: "Dump", sub: "Snapshot of all classes and methods")
+        let dump = GCrd(icon: "doc.text.fill", ttl: "Dump", sub: "Classes and methods")
         dmpC = dump
-        dynC = GCrd(icon: "record.circle", ttl: "Dynamic Dump", sub: "Full live analysis to one zip", chev: false)
-        netC = GCrd(icon: "network", ttl: "Network", sub: "HTTP/S traffic")
-        flxC = GCrd(icon: "scope", ttl: "FLEX", sub: "View inspector", chev: false)
-        let ilc = GCrd(icon: "cube.transparent", ttl: "IL2CPP Deep", sub: "Full classes, singletons, RPC, live objects")
+        dynC = GCrd(icon: "waveform", ttl: "Dynamic Dump", sub: "Record to a zip")
+        netC = GCrd(icon: "network", ttl: "Network", sub: "Requests")
+        flxC = GCrd(icon: "square.3.layers.3d", ttl: "FLEX", sub: "Tap anything to dump it")
+        let ilc = GCrd(icon: "cube.fill", ttl: "IL2CPP Deep", sub: "Unity classes and objects")
         ilc.otp = { [weak self] in self?.runI() }
-        let cap = GCrd(icon: "viewfinder", ttl: "Capture", sub: "Everything on screen now")
-        let srh = GCrd(icon: "magnifyingglass", ttl: "Search", sub: "Memory scanner")
-        let brw = GCrd(icon: "folder.badge.gearshape", ttl: "Browse", sub: "App files")
-        let svd = GCrd(icon: "folder", ttl: "Saved", sub: "Exports")
-        let stg = GCrd(icon: "slider.horizontal.3", ttl: "Settings", sub: "Config")
+        let cap = GCrd(icon: "camera.fill", ttl: "Capture", sub: "Current screen")
+        let srh = GCrd(icon: "magnifyingglass", ttl: "Search", sub: "Memory values")
+        let brw = GCrd(icon: "folder.fill", ttl: "Browse", sub: "App files")
+        let svd = GCrd(icon: "tray.full.fill", ttl: "Saved", sub: "Dumps and recordings")
         dump.otp = { [weak self] in self?.runS() }
         dynC.otp = { [weak self] in self?.togR() }
         netC.otp = { [weak self] in self?.navigationController?.pushViewController(NtVC(), animated: true) }
-        flxC.otp = { [weak self] in self?.navigationController?.pushViewController(FxVC(), animated: true) }
+        flxC.otp = { OvMg.sh.root?.pik() }
         cap.otp = { [weak self] in self?.navigationController?.pushViewController(CpVw.make(), animated: true) }
-        srh.otp = { [weak self] in self?.navigationController?.pushViewController(SrVC(), animated: true) }
+        srh.otp = { [weak self] in self?.navigationController?.pushViewController(SrHm(), animated: true) }
         brw.otp = { [weak self] in self?.navigationController?.pushViewController(BrVC(nil), animated: true) }
         svd.otp = { [weak self] in self?.navigationController?.pushViewController(SvVC(), animated: true) }
-        stg.otp = { [weak self] in self?.navigationController?.pushViewController(StVC(), animated: true) }
         rBtn.addTarget(self, action: #selector(rTap), for: .touchUpInside)
-        nBtn.addTarget(self, action: #selector(nTap), for: .touchUpInside)
-        fBtn.addTarget(self, action: #selector(fTap), for: .touchUpInside)
-        flxC.acc.addArrangedSubview(fBtn)
         dynC.acc.addArrangedSubview(rBtn)
-        netC.acc.addArrangedSubview(nBtn)
         stl.font = .monospacedSystemFont(ofSize: 11, weight: .medium)
+        stl.adjustsFontSizeToFitWidth = true
         stl.textColor = Thm.sec
         stl.textAlignment = .center
-        stl.numberOfLines = 2
-        rcvC = GCrd(icon: "arrow.counterclockwise.circle", ttl: "Recovered recordings", sub: "")
+        stl.numberOfLines = 3
+        stl.isHidden = true
+        rcvC = GCrd(icon: "clock.arrow.circlepath", ttl: "Recovered recordings", sub: "")
         rcvC.isHidden = true
         rcvC.otp = { [weak self] in
             Asv.sh.ack = true
             self?.rcvC.isHidden = true
             self?.navigationController?.pushViewController(SvVC(), animated: true)
         }
-        let stk = UIStackView(arrangedSubviews: [rcvC, dump, ilc, dynC, netC, flxC, cap, srh, brw, svd, stg, stl])
+        let stk = UIStackView(arrangedSubviews: [stl, rcvC, dump, ilc, dynC, netC, flxC, cap, srh, brw, svd])
         stk.axis = .vertical; stk.spacing = 0
-        stk.setCustomSpacing(10, after: stg)
+        stk.setCustomSpacing(6, after: stl)
         stk.translatesAutoresizingMaskIntoConstraints = false
         let scr = Scl()
         scr.translatesAutoresizingMaskIntoConstraints = false
@@ -76,7 +70,7 @@ final class Panl: UIViewController {
         NotificationCenter.default.addObserver(self, selector: #selector(rfs), name: .rcc, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(rfs), name: .ntu, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(rfs), name: .fxc, object: nil)
-        navigationItem.rightBarButtonItem = UIBarButtonItem(image: sym("gearshape"), style: .plain, target: self, action: #selector(gst))
+        navigationItem.rightBarButtonItem = UIBarButtonItem(image: sym("gearshape.fill"), style: .plain, target: self, action: #selector(gst))
         navigationItem.rightBarButtonItem?.accessibilityLabel = "Settings"
         rfs()
     }
@@ -86,7 +80,7 @@ final class Panl: UIViewController {
         navigationController?.setNavigationBarHidden(false, animated: animated)
         rfs()
         rcb()
-        Eng.sh.warm { [weak self] in self?.rfe() }
+        Eng.sh.warm {}
     }
     private func rcb() {
         guard !Asv.sh.ack else { rcvC.isHidden = true; return }
@@ -100,58 +94,35 @@ final class Panl: UIViewController {
             }
         }
     }
-    private func rfe() {
-        let ks = Eng.sh.inc()
-        dmpC.sLbl.text = ks.isEmpty ? "Snapshot of all classes and methods" : "Includes " + Eng.sh.lbl(ks)
-    }
     @objc private func rTap() { togR() }
-    @objc private func nTap() {
-        Cfg.sh.non.toggle()
-        Hpt.tap()
-        rfs()
-    }
-    @objc private func fTap() {
-        Flex.sh.on.toggle()
-        Hpt.tap()
-        rfs()
-        if Flex.sh.on { OvMg.sh.root?.cls() }
-    }
     @objc private func rfs() {
-        fBtn.kind = Flex.sh.on ? .pause : .play
-        flxC.sLbl.text = Flex.sh.on ? "Tap any view" : "View inspector"
         let rec = DyRc.sh.isr
         dynC.tLbl.text = busy ? "Building dump" : "Dynamic Dump"
         dynC.ico.tintColor = rec ? Thm.red : Thm.txt
-        rBtn.kind = rec ? .stop : .play
-        let on = Cfg.sh.non
-        nBtn.kind = on ? .pause : .play
-        netC.sLbl.text = on ? "Capturing" : "Paused"
+        rBtn.kind = rec ? .halt : .play
         uTmr?.invalidate(); uTmr = nil
         if rec {
             uTmr = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in self?.ust() }
         } else {
-            dynC.sLbl.text = busy ? "Exporting..." : (sav.map { "Saved " + $0 } ?? "Every \(Cfg.sh.ivl)s")
+            dynC.sLbl.text = busy ? "Exporting..." : (sav.map { "Saved " + $0 } ?? "Record to a zip")
         }
         ust()
     }
     private func ust() {
         let net = NLog.sh.ents.count
+        netC.sLbl.text = (Cfg.sh.non ? "Capturing" : "Paused") + (net > 0 ? ", \(net) request\(net == 1 ? "" : "s")" : "")
+        stl.isHidden = !DyRc.sh.isr
         if DyRc.sh.isr {
             let r = DyRc.sh
             let e = Int(r.elp)
-            var t = String(format: "REC %02d:%02d  %d events  %d req", e / 60, e % 60, r.evc, net)
-            if Aut.sh.isOn {
-                let k = Aut.sh.cnt()
-                t += "\nHP \(k.hp)  Gold \(k.go)  CD \(k.cd)  Ent \(k.en)"
-                dynC.sLbl.text = DyAl.sh.act ? DyAl.sh.st : "Tracing \(k.hp + k.go + k.cd) found"
-            } else if !Cfg.sh.asv { dynC.sLbl.text = "Tap stop to export" }
+            let n = Aut.sh.isOn ? Aut.sh.nums() : (hk: Hk.cnt, wt: 0)
+            let t = String(format: "REC %02d:%02d\n%d events  %d requests\n%d hooks  %d watches", e / 60, e % 60, r.evc, net, n.hk, n.wt)
+            if Aut.sh.isOn { dynC.sLbl.text = DyAl.sh.act ? DyAl.sh.st : "Recording" }
+            else if !Cfg.sh.asv { dynC.sLbl.text = "Pause to save" }
             else if let a = Asv.sh.ago { dynC.sLbl.text = "Saved \(Int(a))s ago" }
             else { dynC.sLbl.text = "Auto-save pending" }
             stl.text = t
             stl.textColor = Thm.red
-        } else {
-            stl.text = "\(net) requests captured"
-            stl.textColor = Thm.sec
         }
     }
     func runS() {
@@ -184,7 +155,6 @@ final class Panl: UIViewController {
                 self.busy = false
                 self.sav = url?.lastPathComponent
                 self.rfs()
-                Hpt.suc()
                 let vc = DpVC(ttl: "Recording", aShr: true) { (prev ?? "", url) }
                 self.navigationController?.pushViewController(vc, animated: true)
             }

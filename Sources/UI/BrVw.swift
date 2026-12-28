@@ -34,8 +34,6 @@ private final class BCel: UITableViewCell {
         tLbl.text = i.name
         let sz = i.dir ? "" : ByteCountFormatter.string(fromByteCount: i.size, countStyle: .file) + "  "
         sLbl.text = path ? i.url.deletingLastPathComponent().path : sz + DateFormatter.localizedString(from: i.date, dateStyle: .short, timeStyle: .short)
-        accessoryType = i.dir ? .disclosureIndicator : .none
-        tintColor = Thm.ter
     }
 }
 class BAsk: Sub {
@@ -183,9 +181,7 @@ final class BrVC: BAsk, UITableViewDataSource, UITableViewDelegate, UISearchBarD
             let r = FBrw.sh.rts()[ip.row]
             c.ico.image = sym(r.1, 16)
             c.tLbl.text = r.0
-            c.sLbl.text = r.2.path
-            c.accessoryType = .disclosureIndicator
-            c.tintColor = Thm.ter
+            c.sLbl.text = r.0 == "Bundle" ? r.2.lastPathComponent : (r.2.path as NSString).abbreviatingWithTildeInPath
         } else {
             c.conf(itms[ip.row], path: srch)
         }
@@ -293,7 +289,7 @@ final class PrVC: BAsk, UIScrollViewDelegate {
                 ? UIBarButtonItem(image: sym("checkmark"), style: .plain, target: self, action: #selector(sav))
                 : UIBarButtonItem(image: sym("pencil"), style: .plain, target: self, action: #selector(edt)))
         }
-        it.append(UIBarButtonItem(image: sym("info.circle"), style: .plain, target: self, action: #selector(inf)))
+        it.append(UIBarButtonItem(image: sym("info"), style: .plain, target: self, action: #selector(inf)))
         navigationItem.rightBarButtonItems = it
     }
     @objc private func shr() { Hpt.tap(); FlMg.sh.shre(url) }

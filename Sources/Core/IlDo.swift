@@ -44,12 +44,12 @@ enum IlDo {
         var ls = false
         if s.hasSuffix("[]") { s = String(s.dropLast(2)); ls = true }
         if let a = s.firstIndex(of: "<"), let b = s.lastIndex(of: ">"), a < b {
-            let outer = String(s[..<a])
-            let inner = String(s[s.index(after: a)..<b])
-            if outer.contains("List") || outer.contains("HashSet") || outer.contains("Queue") { ls = true; s = inner } else { return nil }
+            let otr = String(s[..<a])
+            let inr = String(s[s.index(after: a)..<b])
+            if otr.contains("List") || otr.contains("HashSet") || otr.contains("Queue") { ls = true; s = inr } else { return nil }
         }
         let last = s.split(whereSeparator: { $0 == "." || $0 == "/" }).last.map(String.init) ?? s
-        guard IlDo.ascii(last), last.count > 2, !["String", "Int32", "Single", "Boolean", "Object", "Double", "Int64", "Byte", "Void"].contains(last) else { return nil }
+        guard IlDo.asc(last), last.count > 2, !["String", "Int32", "Single", "Boolean", "Object", "Double", "Int64", "Byte", "Void"].contains(last) else { return nil }
         return (last, ls)
     }
     static func obf(_ s: String) -> Bool {
@@ -62,7 +62,7 @@ enum IlDo {
         for u in s.unicodeScalars { h = (h ^ u.value) &* 16777619 }
         return String(h, radix: 36).prefix(4).description
     }
-    static func ascii(_ s: String) -> Bool { !s.isEmpty && s.unicodeScalars.allSatisfy { $0.value < 128 } }
+    static func asc(_ s: String) -> Bool { !s.isEmpty && s.unicodeScalars.allSatisfy { $0.value < 128 } }
     static let kw: [(String, [String])] = [
         ("character", ["health", "hp", "damage", "respawn", "alive", "dead"]),
         ("weapon", ["ammo", "reload", "fire", "shoot", "bullet", "recoil"]),

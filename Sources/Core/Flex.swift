@@ -21,12 +21,20 @@ final class Flex {
     func pick(_ p: CGPoint) {
         let ws = VwDm.wins().sorted { $0.windowLevel.rawValue > $1.windowLevel.rawValue }
         for w in ws where !w.isHidden {
-            if let v = w.hitTest(p, with: nil), v !== w {
+            if let v = top(w, p), v !== w {
                 ref = sel
                 sel = v
                 return
             }
         }
+    }
+    private func top(_ v: UIView, _ p: CGPoint) -> UIView? {
+        guard !v.isHidden, v.alpha > 0.01 else { return nil }
+        let q = v.convert(p, from: nil), hit = v.point(inside: q, with: nil)
+        if v.clipsToBounds && !hit { return nil }
+        for s in v.subviews.reversed() { if let r = top(s, p) { return r } }
+        let bare = type(of: v) == UIView.self && v.subviews.isEmpty && v.gestureRecognizers == nil && (v.backgroundColor?.cgColor.alpha ?? 0) < 0.01
+        return hit && !bare ? v : nil
     }
     func nod() -> [FNod] {
         var out = [FNod]()

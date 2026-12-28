@@ -47,20 +47,20 @@ final class TrIn {
     private let wq = DispatchQueue(label: "hexiar.trw", qos: .userInteractive)
     var act: Bool {
         lk.lock(); defer { lk.unlock() }
-        return !hks.isEmpty || !wts.isEmpty || !fnd.isEmpty || !tre.isEmpty || !pws.isEmpty || trs_cnt() > 0
+        return !hks.isEmpty || !wts.isEmpty || !fnd.isEmpty || !tre.isEmpty || !pws.isEmpty || scnt() > 0
     }
     @discardableResult func ini() -> Bool {
         lk.lock(); defer { lk.unlock() }
         if rdy { return true }
         guard let i = DpEx.mix() else { return false }
         var b: UInt64 = 0, lo: UInt64 = 0, hi: UInt64 = 0, en: UInt64 = 0
-        guard trb_info(i, &b, &lo, &hi, &en) != 0 else { return false }
+        guard binf(i, &b, &lo, &hi, &en) != 0 else { return false }
         bas = UInt(b); xlo = UInt(lo); xhi = UInt(hi); iend = UInt(en)
-        let n = trb_fns(i, nil, 0)
+        let n = bfn(i, nil, 0)
         var a = [UInt64](repeating: 0, count: Int(n) + 1)
-        let m = trb_fns(i, &a, n)
-        trs_fn(a, m, lo, hi)
-        trh_rst()
+        let m = bfn(i, &a, n)
+        sfn(a, m, lo, hi)
+        hrst()
         t0 = trn()
         rdy = true
         return true
@@ -95,10 +95,9 @@ final class TrIn {
         lk.lock(); defer { lk.unlock() }
         return Array(lgs.suffix(n))
     }
-    func lgc() { lk.lock(); lgs.removeAll(); lk.unlock() }
     func hks_() -> [(UInt, Int32, String, Bool, UInt64)] {
         lk.lock(); defer { lk.unlock() }
-        return hks.map { ($0.key, $0.value.ty, $0.value.nm, $0.value.on, trh_cnt($0.value.slot)) }.sorted { $0.4 > $1.4 }
+        return hks.map { ($0.key, $0.value.ty, $0.value.nm, $0.value.on, hcnt($0.value.slot)) }.sorted { $0.4 > $1.4 }
     }
     func hok(_ r: UInt, _ ty: Int32, _ nm: String = "") -> String? {
         guard ini() else { return "main image not found" }
@@ -107,12 +106,12 @@ final class TrIn {
         guard hrd(UnsafeRawPointer(bitPattern: bas + r), &w, 4) else { return "address unreadable" }
         lk.lock()
         if var h = hks[r] {
-            trh_on(h.slot, 1); h.on = true; hks[r] = h
+            hon(h.slot, 1); h.on = true; hks[r] = h
             lk.unlock(); drv()
             return nil
         }
         lk.unlock()
-        let s = trh_add(UInt64(bas + r), ty)
+        let s = hadd(UInt64(bas + r), ty)
         if s == -2 { return "MSHookFunction missing (needs Substrate or ElleKit)" }
         if s == -1 { return "all 64 hook slots used" }
         if s < 0 { return "hook install failed" }
@@ -127,7 +126,7 @@ final class TrIn {
         lk.lock()
         if hks[a] != nil { lk.unlock(); return true }
         lk.unlock()
-        let s = trh_add(UInt64(a), 0)
+        let s = hadd(UInt64(a), 0)
         guard s >= 0 else { return false }
         lk.lock(); hks[a] = (s, 0, nm, true); lk.unlock()
         drv()
@@ -137,12 +136,12 @@ final class TrIn {
     func hnm(_ r: UInt) -> String { lk.lock(); defer { lk.unlock() }; return hks[r]?.nm ?? "" }
     func unh(_ r: UInt) {
         lk.lock()
-        if var h = hks[r] { trh_on(h.slot, 0); h.on = false; hks[r] = h }
+        if var h = hks[r] { hon(h.slot, 0); h.on = false; hks[r] = h }
         lk.unlock()
     }
     func una() {
         lk.lock()
-        for (k, var h) in hks { trh_on(h.slot, 0); h.on = false; hks[k] = h }
+        for (k, var h) in hks { hon(h.slot, 0); h.on = false; hks[k] = h }
         lk.unlock()
     }
     private func drv() {
@@ -180,7 +179,7 @@ final class TrIn {
     }
     private func drn() {
         var b = [trev](repeating: trev(), count: 2048)
-        let n = Int(trh_evs(cur, &b, 2048))
+        let n = Int(hevs(cur, &b, 2048))
         guard n > 0 else { return }
         lk.lock()
         var sr = [Int32: UInt]()
@@ -226,115 +225,40 @@ final class TrIn {
         if lgs.count > 3000 { lgs.removeFirst(lgs.count - 2500) }
         lk.unlock()
     }
-    func wls() -> [TrW] { lk.lock(); defer { lk.unlock() }; return wts }
-    func wad(_ a: UInt, _ ty: Int32) -> Bool {
-        lk.lock()
-        if wts.contains(where: { $0.a == a }) || wts.count >= 64 { lk.unlock(); return false }
-        wts.append(TrW(a, ty))
-        lk.unlock()
-        wtm()
-        return true
-    }
-    func wcl() { lk.lock(); wts.removeAll(); lk.unlock() }
-    func wch(_ w: TrW) -> [[String: Any]] { lk.lock(); defer { lk.unlock() }; return w.ch }
-    private func wtm() {
-        lk.lock(); defer { lk.unlock() }
-        if wt != nil { return }
-        let t = DispatchSource.makeTimerSource(flags: .strict, queue: wq)
-        t.schedule(deadline: .now() + 0.01, repeating: .milliseconds(4), leeway: .milliseconds(1))
-        t.setEventHandler { [weak self] in self?.wpl() }
-        t.resume()
-        wt = t
-    }
-    private func wpl() {
-        lk.lock(); let ws = wts; lk.unlock()
-        for w in ws {
-            var r: UInt64 = 0
-            guard trm_rd(UInt64(w.a), w.ty, &r) != 0 else { continue }
-            if !w.ok { w.raw = r; w.ok = true; continue }
-            if r == w.raw { continue }
-            let t = trn(), o = w.raw
-            w.raw = r; w.n += 1
-            var c: [String: Any] = ["t": tm(t), "old": fm(w.ty, o), "new": fm(w.ty, r)]
-            if w.sn < 30 { w.sn += 1; c["suspects"] = sus(t) }
-            lk.lock()
-            w.ch.append(c)
-            if w.ch.count > 60 { w.ch.remove(at: 20) }
-            lk.unlock()
-            if w.n <= 300 { lg("WATCH \(Ut.hex(w.a)) \(fm(w.ty, o)) -> \(fm(w.ty, r)) @\(tm(t))") }
-        }
-    }
-    private func sus(_ t: UInt64) -> [String: Any] {
-        var b = [trev](repeating: trev(), count: 128)
-        let hd = trh_hd()
-        let n = Int(trh_evs(hd > 300 ? hd - 300 : 0, &b, 128))
-        var hs = [[String: Any]]()
-        lk.lock(); var sr = [Int32: UInt](); for (k, v) in hks { sr[v.slot] = k }; lk.unlock()
-        for i in 0..<n {
-            let e = b[i]
-            guard e.ts <= t, e.ts + e.dur + 50_000_000 >= t else { continue }
-            let bt = tp(e.bt, UInt64.self).filter { $0 != 0 }
-            hs.append(["hook": Ut.hex(sr[Int32(e.hk)] ?? 0), "caller": bt.first.map { ad($0) } ?? "", "stack": bt.map { ad($0) }, "dtMs": Double(t - e.ts) / 1e6])
-            if hs.count >= 6 { break }
-        }
-        var s = [trsm](repeating: trsm(), count: 64)
-        let m = Int(trs_smp(t > 60_000_000 ? t - 60_000_000 : 0, &s, 64))
-        var ss = [[String: Any]]()
-        for i in 0..<m where s[i].ts <= t {
-            ss.append(["frames": tp(s[i].f, UInt64.self).filter { $0 != 0 }.map { ad($0) }, "dtMs": Double(t - s[i].ts) / 1e6])
-        }
-        return ["hooks": hs, "samples": Array(ss.suffix(6))]
-    }
     func fst(_ ty: Int32, _ mode: Int32, _ a: Double, _ b: Double, _ k: String, _ done: @escaping (UInt64) -> Void) {
         sq.async {
             self.sty = ty
-            let n = trm_first(ty, mode, a, b, 3_000_000)
+            let n = vfst(ty, mode, a, b, 3_000_000)
             self.snp(k)
             DispatchQueue.main.async { done(n) }
         }
     }
     func nxt(_ mode: Int32, _ a: Double, _ b: Double, _ k: String, _ done: @escaping (UInt64) -> Void) {
         sq.async {
-            let n = trm_next(mode, a, b)
+            let n = vnxt(mode, a, b)
             self.snp(k)
-            DispatchQueue.main.async { done(n) }
-        }
-    }
-    func cda(_ prog: @escaping (String) -> Void, _ done: @escaping (UInt64) -> Void) {
-        sq.async {
-            self.sty = 0
-            DispatchQueue.main.async { prog("scanning all floats 0.05-120") }
-            var n = trm_first(0, 1, 0.05, 120, 3_000_000)
-            for i in 1...8 {
-                usleep(250_000)
-                n = trm_next(5, 0, 0)
-                DispatchQueue.main.async { prog("round \(i)/8: \(n) falling") }
-                if n == 0 { break }
-            }
-            self.snp("cd")
             DispatchQueue.main.async { done(n) }
         }
     }
     func snp(_ k: String) {
         sky = k
         var o = [[String: Any]]()
-        let n = min(trm_cnt(), 200)
+        let n = min(vcnt(), 200)
         var i: UInt64 = 0
         while i < n {
             var a: UInt64 = 0, od = 0.0, cu = 0.0
-            if trm_item(i, &a, &od, &cu) != 0 { o.append(["addr": Ut.hex(UInt(a)), "type": TrIn.tyn[Int(sty)], "old": od, "cur": cu]) }
+            if vitm(i, &a, &od, &cu) != 0 { o.append(["addr": Ut.hex(UInt(a)), "type": TrIn.tyn[Int(sty)], "old": od, "cur": cu]) }
             i += 1
         }
         lk.lock(); fnd[k] = o; lk.unlock()
     }
-    func sty_() -> Int32 { sty }
     func top(_ n: Int) -> [(UInt, Double, Double)] {
         var o = [(UInt, Double, Double)]()
-        let c = min(trm_cnt(), UInt64(n))
+        let c = min(vcnt(), UInt64(n))
         var i: UInt64 = 0
         while i < c {
             var a: UInt64 = 0, od = 0.0, cu = 0.0
-            if trm_item(i, &a, &od, &cu) != 0 { o.append((UInt(a), od, cu)) }
+            if vitm(i, &a, &od, &cu) != 0 { o.append((UInt(a), od, cu)) }
             i += 1
         }
         return o
@@ -412,12 +336,6 @@ final class TrIn {
         lk.lock(); tre = r; lk.unlock()
         return r
     }
-    func pwp(_ path: [Int], _ a: UInt) {
-        lk.lock(); defer { lk.unlock() }
-        let k = path.map { Ut.hex(UInt($0)) }.joined(separator: ">")
-        if pws.contains(where: { ($0["path"] as? String) == k }) { return }
-        if pws.count < 200 { pws.append(["path": k, "addr": Ut.hex(a)]) }
-    }
     @MainActor func app() -> UInt? {
         var ws = [UIWindow]()
         for s in UIApplication.shared.connectedScenes { if let w = s as? UIWindowScene { ws += w.windows } }
@@ -466,12 +384,12 @@ final class TrIn {
         lk.lock(); defer { lk.unlock() }
         return nmr[r]
     }
-    func sgo(_ hz: UInt32) -> Bool { ini() && trs_go(hz) != 0 }
-    func sst() { trs_stop() }
-    func slb(_ l: UInt32) { trs_lab(l) }
+    func sgo(_ hz: UInt32) -> Bool { ini() && sbeg(hz) != 0 }
+    func sst() { sstp() }
+    func slb(_ l: UInt32) { slab(l) }
     func sfq() -> (tot: [UInt64], all: UInt64, rows: [[UInt: (Int, Int)]]) {
         var b = [trfq](repeating: trfq(), count: 1 << 17)
-        let n = Int(trs_fq(&b, UInt32(1 << 17)))
+        let n = Int(sfrq(&b, UInt32(1 << 17)))
         var rows = [[UInt: (Int, Int)]](repeating: [:], count: 8)
         for i in 0..<n {
             let k = b[i].key
@@ -481,7 +399,7 @@ final class TrIn {
         }
         var t = [UInt64](repeating: 0, count: 8)
         var all: UInt64 = 0
-        trs_tot(&t, &all)
+        stot(&t, &all)
         return (t, all, rows)
     }
     func hot(_ n: Int) -> [(UInt, Int, Int)] {
@@ -504,19 +422,19 @@ final class TrIn {
     func rst() {
         una()
         lk.lock(); smp.removeAll(); lgs.removeAll(); wts.removeAll(); fnd.removeAll(); tre.removeAll(); pws.removeAll(); lk.unlock()
-        trs_clr(); trm_clr(); trh_rst(); cur = 0
+        sclr(); vclr(); hrst(); cur = 0
     }
     func dmp() -> [String: Any] {
         ini()
-        var o: [String: Any] = ["base": Ut.hex(bas), "imageEnd": Ut.hex(iend), "dropped": trh_drp(), "hookApi": dlsym(UnsafeMutableRawPointer(bitPattern: -2), "MSHookFunction") != nil]
+        var o: [String: Any] = ["base": Ut.hex(bas), "imageEnd": Ut.hex(iend), "dropped": hdrp(), "hookApi": dlsym(UnsafeMutableRawPointer(bitPattern: -2), "MSHookFunction") != nil]
         lk.lock()
         var hs = [[String: Any]]()
         for (r, h) in hks {
-            var bk = [UInt32](repeating: 0, count: Int(TR_NB))
-            let bn = Int(trh_bk(h.slot, &bk, Int32(TR_NB)))
+            var bk = [UInt32](repeating: 0, count: Int(TRNB))
+            let bn = Int(hbkt(h.slot, &bk, Int32(TRNB)))
             var tl = [[Int]]()
             for i in 0..<bn where bk[i] > 0 && tl.count < 200 { tl.append([i, Int(bk[i])]) }
-            hs.append(["rva": Ut.hex(r), "name": h.nm, "type": h.ty == 0 ? "int" : "float", "active": h.on, "calls": trh_cnt(h.slot), "timeline": tl, "samples": smp[h.slot] ?? []])
+            hs.append(["rva": Ut.hex(r), "name": h.nm, "type": h.ty == 0 ? "int" : "float", "active": h.on, "calls": hcnt(h.slot), "timeline": tl, "samples": smp[h.slot] ?? []])
         }
         o["hooks"] = hs.sorted { ($0["calls"] as? UInt64 ?? 0) > ($1["calls"] as? UInt64 ?? 0) }
         o["watches"] = wts.map { ["addr": Ut.hex($0.a), "type": TrIn.tyn[Int($0.ty)], "value": fm($0.ty, $0.raw), "changeCount": $0.n, "changes": $0.ch] as [String: Any] }
@@ -526,7 +444,7 @@ final class TrIn {
         o["posCandidates"] = fnd["pos"] ?? []
         o["pointerTree"] = tre
         o["pointerPaths"] = pws
-        let hc = hks.map { (r: $0.key, n: $0.value.nm, c: trh_cnt($0.value.slot)) }
+        let hc = hks.map { (r: $0.key, n: $0.value.nm, c: hcnt($0.value.slot)) }
         lk.unlock()
         var cf = hc.sorted { $0.c > $1.c }.map { ["rva": Ut.hex($0.r), "name": $0.n, "count": $0.c, "source": "hook"] as [String: Any] }
         for h in hot(150) { cf.append(["rva": Ut.hex(h.0), "name": nmf(h.0) ?? "", "self": h.1, "incl": h.2, "source": "sample"]) }
@@ -539,7 +457,7 @@ final class TrIn {
             ph.append(["label": TrIn.lbn[l], "samples": q.tot[l], "baseline": q.tot[0],
                        "top": d.map { ["rva": Ut.hex($0.0), "name": nmf($0.0) ?? "", "share": $0.1, "baseShare": $0.2, "samples": $0.3] as [String: Any] }])
         }
-        o["sampler"] = ["running": trs_run() != 0, "samples": q.all, "perLabel": zip(TrIn.lbn, q.tot).map { ["label": $0, "samples": $1] as [String: Any] }]
+        o["sampler"] = ["running": srun() != 0, "samples": q.all, "perLabel": zip(TrIn.lbn, q.tot).map { ["label": $0, "samples": $1] as [String: Any] }]
         o["phaseDiff"] = ph
         return o
     }

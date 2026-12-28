@@ -14,8 +14,8 @@ final class IlRn {
         guard ixld(), i2dm() != nil else { return ["error": "IL2CPP not ready"] }
         IlPf.sh.rst()
         let th = i2at()
-        sgd_on()
-        defer { sgd_off(); i2dt(th) }
+        gon()
+        defer { goff(); i2dt(th) }
         let tot0 = trn()
         let cx = IlCx.sh
         cx.idx(true)
@@ -64,7 +64,7 @@ final class IlRn {
                             else if let l = lv[e.nm]?.first(where: { $0.key.hasPrefix("+\(of) ") })?.value { lb = l; cf = 0.45; sr = "offset" }
                             else {
                                 let tb = IlDo.bse(ty).map { IlDo.low($0.0) } ?? (ty.split(whereSeparator: { $0 == "." || $0 == "/" }).last.map { IlDo.low(String($0)) } ?? "v")
-                                lb = "f" + String(of, radix: 16) + "_" + (IlDo.ascii(tb) ? tb : "x") + "_" + IlDo.uni(fnm); cf = 0.15; sr = "auto"
+                                lb = "f" + String(of, radix: 16) + "_" + (IlDo.asc(tb) ? tb : "x") + "_" + IlDo.uni(fnm); cf = 0.15; sr = "auto"
                             }
                             if var l = lb {
                                 if used.contains(l) { var k = 2; while used.contains(l + String(k)) { k += 1 }; l += String(k); cf -= 0.1 }
@@ -82,7 +82,7 @@ final class IlRn {
                 for m in ml {
                     guard m.count == 5, let mn = m[0] as? String, let rv = m[1] as? Int, let rt = m[2] as? String, let ps = m[3] as? [String], let fg = m[4] as? Int else { continue }
                     nm += 1
-                    if IlDo.ascii(mn) && !mn.hasPrefix("get_") && !mn.hasPrefix("set_") && !mn.hasPrefix(".") { mns.append(mn) }
+                    if IlDo.asc(mn) && !mn.hasPrefix("get_") && !mn.hasPrefix("set_") && !mn.hasPrefix(".") { mns.append(mn) }
                     mls.append("  " + (rv > 0 ? Ut.hex(UInt(rv)) : "-") + " " + (fg & 0x10 != 0 ? "static " : "") + rt + " " + mn + "(" + ps.joined(separator: ", ") + ")" + (IlDo.obf(mn) && rv > 0 ? "  => m" + String(rv, radix: 16) + "_" + IlDo.uni(mn) + " (0.10 auto)" : ""))
                     if rv > 0 { for t in self.tok(rt) { self.edg(&ou, &ic, i, t, "m:" + mn) } }
                     for p in ps { for t in self.tok(p) { self.edg(&ou, &ic, i, t, "m:" + mn) } }

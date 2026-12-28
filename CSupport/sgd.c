@@ -53,7 +53,7 @@ static void sgOn(void) {
     pthread_mutex_unlock(&sgM);
 }
 
-static void sgOff(void) {
+static void gofs(void) {
     pthread_mutex_lock(&sgM);
     if (sgC > 0 && --sgC == 0) {
         sigaction(SIGSEGV, &sgO[0], NULL);
@@ -63,7 +63,7 @@ static void sgOff(void) {
     pthread_mutex_unlock(&sgM);
 }
 
-static void sgAlt(void) {
+static void gstk(void) {
     if (sgA) return;
     stack_t o;
     if (sigaltstack(NULL, &o) == 0 && !(o.ss_flags & SS_DISABLE)) { sgA = (void *)1; return; }
@@ -76,7 +76,7 @@ static void sgAlt(void) {
     if (sigaltstack(&s, NULL) == 0) sgA = p; else free(p);
 }
 
-size_t sgd_rem(void) {
+size_t grem(void) {
     pthread_t t = pthread_self();
     char *lo = (char *)pthread_get_stackaddr_np(t) - pthread_get_stacksize_np(t);
     char x;
@@ -84,13 +84,13 @@ size_t sgd_rem(void) {
     return p > lo ? (size_t)(p - lo) : 0;
 }
 
-static int sgBad(const void *m) {
+static int gbad(const void *m) {
     if (!sgY) return 0;
     for (int i = 0; i < SG_P && sgZ[i]; i++) if (sgZ[i] == (uint64_t)(uintptr_t)m) return sgW[i] >= 4;
     return 0;
 }
 
-static void sgBan(const void *m) {
+static void gban(const void *m) {
     pthread_mutex_lock(&sgM);
     for (int i = 0; i < SG_P; i++) {
         if (sgZ[i] == (uint64_t)(uintptr_t)m) { if (sgW[i] < 255) sgW[i]++; break; }
@@ -99,13 +99,13 @@ static void sgBan(const void *m) {
     pthread_mutex_unlock(&sgM);
 }
 
-void sgd_on(void) { sgAlt(); sgOn(); }
-void sgd_off(void) { sgOff(); }
-uint64_t sgd_flt(void) { return sgF; }
+void gon(void) { gstk(); sgOn(); }
+void goff(void) { gofs(); }
+uint64_t gflt(void) { return sgF; }
 
-int sgd_blk(void (^b)(void)) {
-    if (sgN >= SG_D || sgd_rem() < 196608) return 2;
-    sgAlt();
+int gblk(void (^b)(void)) {
+    if (sgN >= SG_D || grem() < 196608) return 2;
+    gstk();
     sgOn();
     int n = sgN;
     volatile int r = 0;
@@ -117,16 +117,16 @@ int sgd_blk(void (^b)(void)) {
         sgN = n;
         r = 1;
     }
-    sgOff();
+    gofs();
     return r;
 }
 
-void *sgd_inv(void *(*f)(const void *, void *, void **, void **), const void *m, void *o, void **a, void **x, int *fl) {
+void *ginv(void *(*f)(const void *, void *, void **, void **), const void *m, void *o, void **a, void **x, int *fl) {
     *fl = 0;
     if (!f || !m) { *fl = 4; return NULL; }
-    if (sgBad(m)) { *fl = 3; return NULL; }
-    if (sgN >= SG_D || sgd_rem() < 262144) { *fl = 2; return NULL; }
-    sgAlt();
+    if (gbad(m)) { *fl = 3; return NULL; }
+    if (sgN >= SG_D || grem() < 262144) { *fl = 2; return NULL; }
+    gstk();
     sgOn();
     int n = sgN;
     void *volatile r = NULL;
@@ -138,8 +138,8 @@ void *sgd_inv(void *(*f)(const void *, void *, void **, void **), const void *m,
         sgN = n;
         r = NULL;
         *fl = 1;
-        sgBan(m);
+        gban(m);
     }
-    sgOff();
+    gofs();
     return r;
 }

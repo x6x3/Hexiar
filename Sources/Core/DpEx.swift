@@ -40,7 +40,6 @@ enum DpEx {
         }
         return o
     }
-    static func swm() -> [[String: Any]] { SwIn.dmp() }
     static func bnd() -> [[String: Any]] {
         var seen = Set<String>(), out = [[String: Any]]()
         let all = Bundle.allBundles + Bundle.allFrameworks

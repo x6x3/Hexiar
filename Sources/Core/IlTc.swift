@@ -72,7 +72,7 @@ final class IlTc {
         let cl = rpc ? IlCx.sh.mat(["PhotonView", "PhotonNetwork", "NetworkingPeer", "LoadBalancingClient", "PhotonHandler"]) : IlCx.sh.mat(ps)
         let wfa = !rpc && Cfg.sh.dFa
         IlPf.sh.tm("arm") {
-            outer: for e in cl {
+            otr: for e in cl {
                 let ms = IlMt.get(e.fu, e.k, nil, -1)
                 var am = [String: Fa]()
                 if wfa, let d = Ut.gd(nil as [String: Any]?, { ixcs(e.k, 0) as? [String: Any] }) {
@@ -85,20 +85,20 @@ final class IlTc {
                 }
                 let mul = rpc ? false : ixfi(e.k, 3).count > 1
                 for g in ms {
-                    if nh >= mx { break outer }
+                    if nh >= mx { break otr }
                     if rpc { if !rn.contains(g.n) { continue } }
                     else {
                         if g.ab || g.gn || g.rk == 3 || g.a == 0 || IlMt.skp.contains(g.n) { sk += 1; continue }
                         if !Cfg.sh.tga && (g.n.hasPrefix("get_") || g.n.hasPrefix("set_")) && (am[g.n] == nil || !IlTc.big(g.a)) { continue }
                     }
                     if g.ab || g.gn || g.rk == 3 || g.a == 0 { sk += 1; continue }
-                    guard trh_safe(UInt64(g.a)) != 0 else { sk += 1; continue }
-                    let s = trh_add(UInt64(g.a), g.rk == 2 ? 1 : 0)
-                    if s == -2 { er = "MSHookFunction missing"; break outer }
+                    guard hsaf(UInt64(g.a)) != 0 else { sk += 1; continue }
+                    let s = hadd(UInt64(g.a), g.rk == 2 ? 1 : 0)
+                    if s == -2 { er = "MSHookFunction missing"; break otr }
                     if s < 0 { sk += 1; continue }
                     let lf: Int32 = (!rpc && !g.st && !Cfg.sh.ila && !loc.isEmpty && mul) ? 1 : 0
-                    trh_on(s, 1)
-                    trh_flt(s, rpc ? 0 : lf, cap)
+                    hon(s, 1)
+                    hflt(s, rpc ? 0 : lf, cap)
                     lk.lock()
                     hk[s] = (g, rpc ? "rpc" : "m")
                     if let x = am[g.n] { fa[e.nm + "." + g.n] = x }
@@ -116,7 +116,7 @@ final class IlTc {
         guard !on else { return }
         on = true
         lk.lock()
-        cur = trh_hd()
+        cur = hhd()
         rg.removeAll(); mc = [[String: Int]](repeating: [:], count: 8); fs.removeAll(); co.removeAll(); rp.removeAll(); tot = 0; ld = 0
         ft.removeAll(); fb.removeAll(); fq.removeAll(); lsg.removeAll(); dup = 0
         lbT = [Double](repeating: 0, count: 8)
@@ -146,16 +146,16 @@ final class IlTc {
         lk.unlock()
         TrIn.sh.slb(UInt32(lb))
     }
-    func drn(_ force: Bool = false) {
+    func drn(_ frc: Bool = false) {
         guard on else { return }
-        if !force && trn() &- ld < 12_000_000 { return }
+        if !frc && trn() &- ld < 12_000_000 { return }
         dl.lock()
         defer { dl.unlock() }
         ld = trn()
         while true {
-            let hd = trh_hd()
+            let hd = hhd()
             if hd < cur { cur = 0 }
-            let n = Int(trh_evs(cur, &bf, 2048))
+            let n = Int(hevs(cur, &bf, 2048))
             if n == 0 { break }
             lk.lock(); let hs = hk; let l = lb; lk.unlock()
             for i in 0..<n {
@@ -267,19 +267,19 @@ final class IlTc {
         lk.lock()
         lbT[lb] += Clk.now - lbS
         lk.unlock()
-        for s in hk.keys { trh_on(s, 0) }
+        for s in hk.keys { hon(s, 0) }
         stb()
         let rd = rdb()
         lk.lock()
         var hs = [[String: Any]]()
         var fx = [String: [String: Any]]()
         for (s, h) in hk {
-            hs.append(["sig": IlMt.sig(h.sg), "rva": Ut.hex(h.sg.a &- UInt(i2bs())), "va": Ut.hex(h.sg.a), "calls": trh_cnt(s), "tag": h.tag])
+            hs.append(["sig": IlMt.sig(h.sg), "rva": Ut.hex(h.sg.a &- UInt(i2bs())), "va": Ut.hex(h.sg.a), "calls": hcnt(s), "tag": h.tag])
             guard let x = fa[h.sg.c + "." + h.sg.n] else { continue }
             let id = x.c + "|" + x.f
             let r = x.k == 1
             var e = fx[id] ?? ["c": x.c, "f": x.f, "size": x.s]
-            e[r ? "reads" : "writes"] = Int(trh_cnt(s))
+            e[r ? "reads" : "writes"] = Int(hcnt(s))
             let k = id + (r ? "|r" : "|w")
             if let t = ft[k] { e[r ? "readTids" : "writeTids"] = t.sorted { $0.value > $1.value }.map { ["tid": $0.key, "n": $0.value] } }
             if let b = fb[k] { e[r ? "readStack" : "writeStack"] = b }
@@ -304,7 +304,7 @@ final class IlTc {
     }
     func una() {
         lk.lock()
-        for s in hk.keys { trh_on(s, 0) }
+        for s in hk.keys { hon(s, 0) }
         hk.removeAll()
         lk.unlock()
     }

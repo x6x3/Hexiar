@@ -49,11 +49,11 @@ final class IlCx {
         }
         return t
     }
-    @discardableResult func idx(_ force: Bool = false) -> Int {
+    @discardableResult func idx(_ frc: Bool = false) -> Int {
         guard ixld(), i2dm() != nil else { return 0 }
         let c = cnt()
         lk.lock()
-        if !force && c == cn && !all.isEmpty { lk.unlock(); return all.count }
+        if !frc && c == cn && !all.isEmpty { lk.unlock(); return all.count }
         lk.unlock()
         var o = [En]()
         o.reserveCapacity(c)

@@ -30,6 +30,14 @@ enum SrTp: Int, CaseIterable {
         case .byt: return "byt"
         }
     }
+    var bit: UInt32 { 1 << UInt32(eff.rawValue) }
+    static let aum: UInt32 = SrTp.f32.bit | SrTp.f64.bit | SrTp.i32.bit | SrTp.i64.bit
+    static let nms: [SrTp] = [.i32, .i64, .f32, .f64, .i16, .i8]
+    static func lbl(_ m: UInt32) -> String {
+        if m == aum { return "Auto" }
+        let l = (nms + [.str, .byt]).filter { m & $0.bit != 0 }
+        return l.count == 1 ? l[0].sht.uppercased() : "\(l.count) types"
+    }
     var eff: SrTp { self == .dbl ? .f64 : self }
     var num: Bool { self != .str && self != .byt }
 }
@@ -62,33 +70,33 @@ final class MsEn {
         get { el.lock(); defer { el.unlock() }; return er }
         set { el.lock(); er = newValue; el.unlock() }
     }
-    var cnt: UInt64 { mse_cnt() }
-    var busy: Bool { mse_bsy() != 0 }
-    var trc: Int { Int(mse_trc()) }
-    var has: Bool { mse_sty() >= 0 && mse_cnt() > 0 }
+    var cnt: UInt64 { mcnt() }
+    var busy: Bool { mbsy() != 0 }
+    var trc: Int { Int(mtrc()) }
+    var has: Bool { msty() >= 0 && mcnt() > 0 }
     var fzc: Int { fl.lock(); defer { fl.unlock() }; return fz.count }
-    private func msg() -> String { String(cString: mse_err()) }
+    private func msg() -> String { String(cString: merr()) }
     func prg() -> (Double, Int, Int, UInt64) {
         var a: UInt32 = 0, b: UInt32 = 0, f: UInt64 = 0
-        let p = mse_prg(&a, &b, &f)
+        let p = mprg(&a, &b, &f)
         return (p.isFinite ? min(max(p, 0), 1) : 0, Int(a), Int(b), f)
     }
-    func stp() { mse_stp() }
-    func clr() { mse_clr() }
+    func stp() { mstp() }
+    func clr() { mclr() }
     @discardableResult
-    func scn(val: String, typ: SrTp, mod: SrMd) -> [SrRes] {
-        let r = val.withCString { mse_scn($0, Int32(typ.rawValue), mod == .nby ? 1 : 0) }
+    func scn(val: String, msk: UInt32, mod: SrMd) -> [SrRes] {
+        let r = val.withCString { mscm($0, msk, mod == .nby ? 1 : 0) }
         err = r == 0 ? "" : msg()
         return r == 0 ? pag(0, 100) : []
     }
     @discardableResult
-    func ref(val: String, mod: SrMd = .ext) -> [SrRes] {
-        let r = val.withCString { mse_ref($0, mod == .nby ? 1 : 0) }
+    func ref(val: String, msk: UInt32, mod: SrMd = .ext) -> [SrRes] {
+        let r = val.withCString { mrfm($0, msk, mod == .nby ? 1 : 0) }
         err = r == 0 ? "" : msg()
         return pag(0, 100)
     }
     func wal(_ val: String) -> UInt64 {
-        let n = val.withCString { mse_wal($0) }
+        let n = val.withCString { mwal($0) }
         if n == 0 { err = msg() }
         return n
     }
@@ -96,7 +104,7 @@ final class MsEn {
         guard n > 0, from >= 0 else { return [] }
         var a = [UInt64](repeating: 0, count: n)
         var t = [UInt8](repeating: 0, count: n)
-        let k = Int(mse_pag(UInt64(from), Int32(n), &a, &t))
+        let k = Int(mpag(UInt64(from), Int32(n), &a, &t))
         var o = [SrRes]()
         o.reserveCapacity(k)
         for i in 0..<k {
@@ -106,14 +114,14 @@ final class MsEn {
         return o
     }
     func len(_ ty: SrTp) -> Int {
-        if ty == .str || ty == .byt { return max(1, min(Int(mse_len()), 64)) }
-        return Int(mse_sz(Int32(ty.eff.rawValue)))
+        if ty == .str || ty == .byt { return max(1, min(Int(mlen()), 64)) }
+        return Int(msz(Int32(ty.eff.rawValue)))
     }
     func raw(_ adr: UInt64, _ ty: SrTp, _ ln: Int? = nil) -> [UInt8]? {
         let n = ln ?? len(ty)
         guard n > 0, n <= 256 else { return nil }
         var b = [UInt8](repeating: 0, count: n)
-        return mse_rd(adr, &b, Int32(n)) != 0 ? b : nil
+        return mrd(adr, &b, Int32(n)) != 0 ? b : nil
     }
     func rd(_ adr: UInt64, _ ty: SrTp, _ ln: Int? = nil) -> String {
         guard let b = raw(adr, ty, ln) else { return "?" }
@@ -144,14 +152,14 @@ final class MsEn {
     }
     func enc(_ val: String, _ ty: SrTp) -> [UInt8]? {
         var o = [UInt8](repeating: 0, count: 256)
-        let n = val.withCString { mse_enc(Int32(ty.eff.rawValue), $0, &o, 256) }
+        let n = val.withCString { menc(Int32(ty.eff.rawValue), $0, &o, 256) }
         if n <= 0 { err = msg(); return nil }
         return Array(o.prefix(Int(n)))
     }
     @discardableResult
     func wr(addr: UInt64, val: String, typ: SrTp) -> Bool {
         guard let b = enc(val, typ) else { return false }
-        let ok = mse_wr(addr, b, Int32(b.count)) != 0
+        let ok = mwr(addr, b, Int32(b.count)) != 0
         if !ok { err = "Write failed" }
         return ok
     }
@@ -162,12 +170,12 @@ final class MsEn {
         if fz.count >= MsEn.mxf && fz[addr] == nil { fl.unlock(); err = "Freeze limit \(MsEn.mxf) reached"; return false }
         fz[addr] = Fz(typ: typ, dat: b, exp: Date().addingTimeInterval(MsEn.ttl))
         fl.unlock()
-        _ = mse_wr(addr, b, Int32(b.count))
+        _ = mwr(addr, b, Int32(b.count))
         tmr()
         Ut.mp(.frz)
         return true
     }
-    func frzCur(addr: UInt64, typ: SrTp, ln: Int? = nil) -> Bool {
+    func fzcr(addr: UInt64, typ: SrTp, ln: Int? = nil) -> Bool {
         guard let b = raw(addr, typ, ln) else { err = "Unreadable"; return false }
         fl.lock()
         if fz.count >= MsEn.mxf && fz[addr] == nil { fl.unlock(); err = "Freeze limit \(MsEn.mxf) reached"; return false }
@@ -185,7 +193,7 @@ final class MsEn {
         if e { stpT() }
         Ut.mp(.frz)
     }
-    func ufrzAll() {
+    func ufza() {
         fl.lock()
         let had = !fz.isEmpty
         fz.removeAll()
@@ -229,9 +237,9 @@ final class MsEn {
             if e.exp < now { drop.append(a); continue }
             let n = e.dat.count
             var same = false
-            if mse_rd(a, &cur, Int32(n)) != 0 { same = memcmp(cur, e.dat, n) == 0 }
+            if mrd(a, &cur, Int32(n)) != 0 { same = memcmp(cur, e.dat, n) == 0 }
             if same { continue }
-            let ok = e.dat.withUnsafeBytes { mse_wr(a, $0.baseAddress, Int32(n)) != 0 }
+            let ok = e.dat.withUnsafeBytes { mwr(a, $0.baseAddress, Int32(n)) != 0 }
             if !ok { bad[a] = e.bad + 1 }
         }
         if drop.isEmpty && bad.isEmpty { return }
@@ -240,24 +248,19 @@ final class MsEn {
         for (a, c) in bad {
             if c >= 5 { fz.removeValue(forKey: a) } else if var e = fz[a] { e.bad = c; fz[a] = e }
         }
-        let empty = fz.isEmpty
+        let emp = fz.isEmpty
         fl.unlock()
-        if empty { stpT() }
+        if emp { stpT() }
         Ut.mp(.frz)
     }
-    func frzAll(_ rows: [SrRes]) -> Int {
-        var n = 0
-        for r in rows where frzCur(addr: r.adr, typ: r.typ) { n += 1 }
-        return n
-    }
-    func frzRes(max k: Int) -> Int {
+    func fzr(max k: Int) -> Int {
         var n = 0, f = 0
         while f < Int(cnt) && n < k {
             let p = pag(f, 512)
             if p.isEmpty { break }
             for r in p {
                 if n >= k { break }
-                if frzCur(addr: r.adr, typ: r.typ) { n += 1 } else { return n }
+                if fzcr(addr: r.adr, typ: r.typ) { n += 1 } else { return n }
             }
             f += p.count
         }
@@ -310,7 +313,7 @@ final class SrBS {
         if a.contains(where: { $0.adr == adr }) { return }
         let l = MsEn.loc(adr)
         let nm = lbl ?? "Value \(a.count + 1)"
-        let n = (ty == .str || ty == .byt) ? max(1, min(Int(mse_len()), 64)) : nil
+        let n = (ty == .str || ty == .byt) ? max(1, min(Int(mlen()), 64)) : nil
         a.append(SrBk(adr: adr, typ: ty.rawValue, lbl: nm, img: l?.0, off: l?.1, len: n))
         if a.count > 500 { a.removeFirst() }
         sv()

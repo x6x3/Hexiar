@@ -179,7 +179,7 @@ enum NtTg {
             e.rsSz = n
             if !sk && !d.isEmpty { e.sb(d) }
             if let x = er as? NSError { e.fail(x) }
-            else if let x = er { e.error = "\(x)"; e.ecat = "other" }
+            else if let x = er { e.err = "\(x)"; e.ecat = "other" }
         }
     }
 }

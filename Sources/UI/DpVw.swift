@@ -8,6 +8,7 @@ final class DpVC: Sub {
     private var fUrl: URL?
     private var full = ""
     var hint: String?
+    var ins: (() -> Void)?
     init(ttl: String, aShr: Bool = false, prod: @escaping () -> (String, URL?)) {
         self.prod = prod
         self.aShr = aShr
@@ -52,6 +53,11 @@ final class DpVC: Sub {
             UIBarButtonItem(image: sym("square.and.arrow.up"), style: .plain, target: self, action: #selector(shre)),
             UIBarButtonItem(image: sym("doc.on.doc"), style: .plain, target: self, action: #selector(cpt))
         ]
+        if ins != nil {
+            let b = UIBarButtonItem(image: sym("slider.horizontal.3"), style: .plain, target: self, action: #selector(isp))
+            b.accessibilityLabel = "Inspect and edit"
+            navigationItem.rightBarButtonItems?.append(b)
+        }
         NotificationCenter.default.addObserver(forName: .vap, object: nil, queue: .main) { [weak self] n in
             if let s = n.object as? String { self?.ldl.text = s }
         }
@@ -73,6 +79,7 @@ final class DpVC: Sub {
             if aShr { Hpt.suc(); FlMg.sh.shre(u) }
         }
     }
+    @objc private func isp() { Hpt.tap(); ins?() }
     @objc private func shre() {
         Hpt.tap()
         if let u = fUrl { FlMg.sh.shre(u) }

@@ -127,9 +127,9 @@ enum NtEx {
         }
         return ["byHost": hst, "sockets": skt.map { k, v in var d = v; d["conn"] = k; return d }.sorted { ($0["firstId"] as? Int ?? 0) < ($1["firstId"] as? Int ?? 0) }]
     }
-    static func wsId(_ t: AnyObject, _ create: Bool) -> Int? {
+    static func wsId(_ t: AnyObject, _ mk: Bool) -> Int? {
         if let n = objc_getAssociatedObject(t, kAsc) as? NSNumber { return n.intValue }
-        guard create, NtIn.sh.on else { return nil }
+        guard mk, NtIn.sh.on else { return nil }
         var url = ""
         if let u = hkvc(t, "url") as? URL { url = u.absoluteString } else if let u = hkvc(t, "url") as? NSString { url = u as String }
         let id = NLog.sh.add(url: url, mtd: "WS", hdr: [:], body: nil, kind: "ws", cll: [])

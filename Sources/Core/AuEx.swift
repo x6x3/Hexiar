@@ -39,21 +39,21 @@ extension Aut {
     }
     func put(_ nm: String, _ o: Any, _ dir: URL, _ out: inout [(String, URL)]) {
         autoreleasepool {
-            var x = o
-            if !JSONSerialization.isValidJSONObject(x) { x = san(x) }
-            let s = JSONSerialization.isValidJSONObject(x) ? Rndr.js(x) : Rndr.js(["error": "invalid json", "name": nm])
+            let d = Rndr.dat(o) ?? Rndr.dat(san(o)) ?? Data("{\"error\":\"invalid json\",\"name\":\"\(nm)\"}".utf8)
             let u = dir.appendingPathComponent(nm)
-            if (try? s.write(to: u, atomically: true, encoding: .utf8)) != nil { out.append((nm, u)) }
+            if (try? d.write(to: u)) != nil { out.append((nm, u)) }
         }
     }
     func dur(_ s: TimeInterval) -> String {
         let t = Int(s)
         return t >= 3600 ? "\(t / 3600)h \(t % 3600 / 60)m \(t % 60)s" : "\(t / 60)m \(t % 60)s"
     }
-    func fin(_ dir: URL, _ md: [String: Any], _ app: [String: Any], _ end: Date) -> (files: [(String, URL)], text: String) {
-        _ = stg.wait(timeout: .now() + 60)
+    func fin(_ dir: URL, _ md: [String: Any], _ app: [String: Any], _ end: Date) -> (fls: [(String, URL)], text: String) {
+        let wt0 = Date()
+        while stg.wait(timeout: .now() + 0.25) == .timedOut, Date().timeIntervalSince(wt0) < 30 { Xp.set(0.35 + 0.2 * Date().timeIntervalSince(wt0) / 30, "Finishing class snapshot") }
+        Xp.set(0.56, "Analysing")
         let ti = TrIn.sh
-        _ = trf_tick()
+        _ = ftik()
         var w = 0
         while !bzA.tk() && w < 40 { usleep(50_000); w += 1 }
         if w < 40 { bzA.fr() }
@@ -111,11 +111,11 @@ extension Aut {
         put("cooldown_analysis.json", ["note": "Candidates fall smoothly toward 0 and jump back up when the ability is used.",
                                        "candidateCount": cdl.count, "candidates": cdl, "useEvents": ev(ab), "abilityFunctionCandidates": fab], dir, &out)
         var eo = [[String: Any]]()
-        let no = Int(trf_nobj())
+        let no = Int(fnum())
         for i in 0..<min(no, 200) {
             var a: UInt64 = 0
             var sz: UInt32 = 0
-            if trf_obj(UInt32(i), &a, &sz) != 0 { eo.append(["object": Ut.hex(UInt(a)), "vtable": ovt(UInt32(i)), "windowBytes": sz]) }
+            if fobj(UInt32(i), &a, &sz) != 0 { eo.append(["object": Ut.hex(UInt(a)), "vtable": ovt(UInt32(i)), "windowBytes": sz]) }
         }
         let lp: Any = (pol.first?["moveChanges"] as? Int ?? 0) >= 3 ? (pol.first ?? [:]) : [String: Any]()
         put("position_analysis.json", ["note": "Triplets of adjacent floats that change smoothly. localPlayer is the one that changes most while the move phase is active.",
@@ -124,7 +124,7 @@ extension Aut {
         var wd = [[String: Any]]()
         for x in wl {
             wd.append(["addr": Ut.hex(x.a), "category": x.cat, "type": TrIn.tyn[Int(x.ty)], "rank": x.rk, "active": x.act, "changeCount": x.n,
-                       "min": x.mn.isFinite ? x.mn : 0, "max": x.mx.isFinite ? x.mx : 0, "current": x.ok ? jd(trm_dec(x.ty, x.raw)) : 0, "changes": x.ch])
+                       "min": x.mn.isFinite ? x.mn : 0, "max": x.mx.isFinite ? x.mx : 0, "current": x.ok ? jd(vdec(x.ty, x.raw)) : 0, "changes": x.ch])
         }
         put("memory_watches.json", ["watcherCount": wd.count, "watchers": wd], dir, &out)
         var tr = ti.dmp()
@@ -153,15 +153,15 @@ extension Aut {
         }
         lk.lock(); let ff = fls; fls = []; lk.unlock()
         for u in ff { try? FileManager.default.removeItem(at: u) }
-        trf_clr()
+        fclr()
         return (out, txt)
     }
     func tst() -> [String: Any] {
         var al: UInt32 = 0
         var tk: UInt64 = 0
         var cg: UInt64 = 0
-        trf_stat(&al, &tk, &cg)
-        return ["trackedObjects": Int(trf_nobj()), "aliveObjects": Int(al), "regionTicks": tk, "slotChanges": cg, "analysisPasses": an0, "sampleCount": trs_cnt(),
+        fsta(&al, &tk, &cg)
+        return ["trackedObjects": Int(fnum()), "aliveObjects": Int(al), "regionTicks": tk, "slotChanges": cg, "analysisPasses": an0, "sampleCount": scnt(),
                 "regionWalks": wlc, "lite": lit, "hookApi": dlsym(UnsafeMutableRawPointer(bitPattern: -2), "MSHookFunction") != nil]
     }
     func rpt(_ el: TimeInterval, _ app: [String: Any], _ md: [String: Any], _ hp: [[String: Any]], _ go: [[String: Any]], _ cd: [[String: Any]], _ po: [[String: Any]],
@@ -212,7 +212,7 @@ extension Aut {
         }
         if spk.isEmpty { s += "  none (not enough samples per phase)\n" }
         let hs = ah.values.filter { $0.off.isEmpty }.count
-        s += "\nTracing: \(Int(trf_nobj())) region objects, \(trs_cnt()) samples, \(ah.count) auto hooks (\(hs) still active)\n"
+        s += "\nTracing: \(Int(fnum())) region objects, \(scnt()) samples, \(ah.count) auto hooks (\(hs) still active)\n"
         if !wr.isEmpty { s += "Warnings:\n" + wr.prefix(10).map { "  " + $0 + "\n" }.joined() }
         s += "Note: all addresses are candidates found by heuristics, verify before patching.\n"
         return s

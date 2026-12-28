@@ -18,9 +18,9 @@
 #include <setjmp.h>
 #include "../Sources/Helpers/TrBr.h"
 #define TRM 0x0000007fffffffffull
-#define TR_RN 16384
-#define TR_SN 8192
-#define TR_FT (1u << 17)
+#define TRRN 16384
+#define TRSN 8192
+#define TRFT (1u << 17)
 typedef uint64_t u64;
 typedef uint32_t u32;
 uint64_t trn(void) { return clock_gettime_nsec_np(CLOCK_UPTIME_RAW); }
@@ -39,10 +39,10 @@ struct trh {
     void *orig;
     _Atomic u64 cnt;
     _Atomic u32 smp;
-    u32 bk[TR_NB];
+    u32 bk[TRNB];
 };
-static struct trh trH[TR_NH];
-static trev trG[TR_RN];
+static struct trh trH[TRNH];
+static trev trG[TRRN];
 static _Atomic u64 trD;
 static _Atomic u64 trP;
 static volatile u64 trS, trC;
@@ -56,7 +56,7 @@ static u32 trp(int n, u64 *t0) {
     atomic_fetch_add(&h->cnt, 1);
     u64 t = trn();
     *t0 = t;
-    u32 s = (u32)(((t - trT) / 1000000000ull) % TR_NB);
+    u32 s = (u32)(((t - trT) / 1000000000ull) % TRNB);
     h->bk[s]++;
     return atomic_fetch_add(&h->smp, 1);
 }
@@ -67,7 +67,7 @@ static void tre(int n, u64 t0, u32 sm, void *a0, void *a1, void *a2, void *a3, v
     if (sc != trS) { trS = sc; trC = 0; }
     if (++trC > 10000) { atomic_fetch_add(&trP, 1); return; }
     u64 i = atomic_fetch_add(&trD, 1);
-    trev *e = &trG[i % TR_RN];
+    trev *e = &trG[i % TRRN];
     e->seq = 0;
     e->ts = t0; e->dur = t - t0; e->hk = (u32)n;
     e->tid = 0;
@@ -131,8 +131,8 @@ static __attribute__((noinline)) double tcf(int n, SIG, void **fp) {
     return r;
 }
 #define SL(n) \
-static __attribute__((noinline, disable_tail_calls)) u64 hi##n(SIG) { return tci(n, CAL, (void **)__builtin_frame_address(0)); } \
-static __attribute__((noinline, disable_tail_calls)) double hf##n(SIG) { return tcf(n, CAL, (void **)__builtin_frame_address(0)); }
+static __attribute__((noinline, disable_tail_calls)) u64 I##n(SIG) { return tci(n, CAL, (void **)__builtin_frame_address(0)); } \
+static __attribute__((noinline, disable_tail_calls)) double F##n(SIG) { return tcf(n, CAL, (void **)__builtin_frame_address(0)); }
 SL(0)
 SL(1)
 SL(2)
@@ -325,15 +325,15 @@ SL(188)
 SL(189)
 SL(190)
 SL(191)
-static void *trI[TR_NH] = {hi0,hi1,hi2,hi3,hi4,hi5,hi6,hi7,hi8,hi9,hi10,hi11,hi12,hi13,hi14,hi15,hi16,hi17,hi18,hi19,hi20,hi21,hi22,hi23,hi24,hi25,hi26,hi27,hi28,hi29,hi30,hi31,hi32,hi33,hi34,hi35,hi36,hi37,hi38,hi39,hi40,hi41,hi42,hi43,hi44,hi45,hi46,hi47,hi48,hi49,hi50,hi51,hi52,hi53,hi54,hi55,hi56,hi57,hi58,hi59,hi60,hi61,hi62,hi63,hi64,hi65,hi66,hi67,hi68,hi69,hi70,hi71,hi72,hi73,hi74,hi75,hi76,hi77,hi78,hi79,hi80,hi81,hi82,hi83,hi84,hi85,hi86,hi87,hi88,hi89,hi90,hi91,hi92,hi93,hi94,hi95,hi96,hi97,hi98,hi99,hi100,hi101,hi102,hi103,hi104,hi105,hi106,hi107,hi108,hi109,hi110,hi111,hi112,hi113,hi114,hi115,hi116,hi117,hi118,hi119,hi120,hi121,hi122,hi123,hi124,hi125,hi126,hi127,hi128,hi129,hi130,hi131,hi132,hi133,hi134,hi135,hi136,hi137,hi138,hi139,hi140,hi141,hi142,hi143,hi144,hi145,hi146,hi147,hi148,hi149,hi150,hi151,hi152,hi153,hi154,hi155,hi156,hi157,hi158,hi159,hi160,hi161,hi162,hi163,hi164,hi165,hi166,hi167,hi168,hi169,hi170,hi171,hi172,hi173,hi174,hi175,hi176,hi177,hi178,hi179,hi180,hi181,hi182,hi183,hi184,hi185,hi186,hi187,hi188,hi189,hi190,hi191};
-static void *trF[TR_NH] = {hf0,hf1,hf2,hf3,hf4,hf5,hf6,hf7,hf8,hf9,hf10,hf11,hf12,hf13,hf14,hf15,hf16,hf17,hf18,hf19,hf20,hf21,hf22,hf23,hf24,hf25,hf26,hf27,hf28,hf29,hf30,hf31,hf32,hf33,hf34,hf35,hf36,hf37,hf38,hf39,hf40,hf41,hf42,hf43,hf44,hf45,hf46,hf47,hf48,hf49,hf50,hf51,hf52,hf53,hf54,hf55,hf56,hf57,hf58,hf59,hf60,hf61,hf62,hf63,hf64,hf65,hf66,hf67,hf68,hf69,hf70,hf71,hf72,hf73,hf74,hf75,hf76,hf77,hf78,hf79,hf80,hf81,hf82,hf83,hf84,hf85,hf86,hf87,hf88,hf89,hf90,hf91,hf92,hf93,hf94,hf95,hf96,hf97,hf98,hf99,hf100,hf101,hf102,hf103,hf104,hf105,hf106,hf107,hf108,hf109,hf110,hf111,hf112,hf113,hf114,hf115,hf116,hf117,hf118,hf119,hf120,hf121,hf122,hf123,hf124,hf125,hf126,hf127,hf128,hf129,hf130,hf131,hf132,hf133,hf134,hf135,hf136,hf137,hf138,hf139,hf140,hf141,hf142,hf143,hf144,hf145,hf146,hf147,hf148,hf149,hf150,hf151,hf152,hf153,hf154,hf155,hf156,hf157,hf158,hf159,hf160,hf161,hf162,hf163,hf164,hf165,hf166,hf167,hf168,hf169,hf170,hf171,hf172,hf173,hf174,hf175,hf176,hf177,hf178,hf179,hf180,hf181,hf182,hf183,hf184,hf185,hf186,hf187,hf188,hf189,hf190,hf191};
+static void *trI[TRNH] = {I0,I1,I2,I3,I4,I5,I6,I7,I8,I9,I10,I11,I12,I13,I14,I15,I16,I17,I18,I19,I20,I21,I22,I23,I24,I25,I26,I27,I28,I29,I30,I31,I32,I33,I34,I35,I36,I37,I38,I39,I40,I41,I42,I43,I44,I45,I46,I47,I48,I49,I50,I51,I52,I53,I54,I55,I56,I57,I58,I59,I60,I61,I62,I63,I64,I65,I66,I67,I68,I69,I70,I71,I72,I73,I74,I75,I76,I77,I78,I79,I80,I81,I82,I83,I84,I85,I86,I87,I88,I89,I90,I91,I92,I93,I94,I95,I96,I97,I98,I99,I100,I101,I102,I103,I104,I105,I106,I107,I108,I109,I110,I111,I112,I113,I114,I115,I116,I117,I118,I119,I120,I121,I122,I123,I124,I125,I126,I127,I128,I129,I130,I131,I132,I133,I134,I135,I136,I137,I138,I139,I140,I141,I142,I143,I144,I145,I146,I147,I148,I149,I150,I151,I152,I153,I154,I155,I156,I157,I158,I159,I160,I161,I162,I163,I164,I165,I166,I167,I168,I169,I170,I171,I172,I173,I174,I175,I176,I177,I178,I179,I180,I181,I182,I183,I184,I185,I186,I187,I188,I189,I190,I191};
+static void *trF[TRNH] = {F0,F1,F2,F3,F4,F5,F6,F7,F8,F9,F10,F11,F12,F13,F14,F15,F16,F17,F18,F19,F20,F21,F22,F23,F24,F25,F26,F27,F28,F29,F30,F31,F32,F33,F34,F35,F36,F37,F38,F39,F40,F41,F42,F43,F44,F45,F46,F47,F48,F49,F50,F51,F52,F53,F54,F55,F56,F57,F58,F59,F60,F61,F62,F63,F64,F65,F66,F67,F68,F69,F70,F71,F72,F73,F74,F75,F76,F77,F78,F79,F80,F81,F82,F83,F84,F85,F86,F87,F88,F89,F90,F91,F92,F93,F94,F95,F96,F97,F98,F99,F100,F101,F102,F103,F104,F105,F106,F107,F108,F109,F110,F111,F112,F113,F114,F115,F116,F117,F118,F119,F120,F121,F122,F123,F124,F125,F126,F127,F128,F129,F130,F131,F132,F133,F134,F135,F136,F137,F138,F139,F140,F141,F142,F143,F144,F145,F146,F147,F148,F149,F150,F151,F152,F153,F154,F155,F156,F157,F158,F159,F160,F161,F162,F163,F164,F165,F166,F167,F168,F169,F170,F171,F172,F173,F174,F175,F176,F177,F178,F179,F180,F181,F182,F183,F184,F185,F186,F187,F188,F189,F190,F191};
 typedef void (*mshk)(void *, void *, void **);
-int trh_add(u64 tgt, int ty) {
+int hadd(u64 tgt, int ty) {
     static mshk ms;
     if (!ms) ms = (mshk)dlsym(RTLD_DEFAULT, "MSHookFunction");
     if (!ms) return -2;
-    for (int i = 0; i < TR_NH; i++) if (trH[i].tgt == tgt && trH[i].orig) return i;
-    for (int i = 0; i < TR_NH; i++) {
+    for (int i = 0; i < TRNH; i++) if (trH[i].tgt == tgt && trH[i].orig) return i;
+    for (int i = 0; i < TRNH; i++) {
         if (trH[i].tgt) continue;
         struct trh *h = &trH[i];
         h->tgt = tgt;
@@ -347,41 +347,41 @@ int trh_add(u64 tgt, int ty) {
     }
     return -1;
 }
-void trh_flt(int s, int lf, u32 cap) {
-    if (s < 0 || s >= TR_NH) return;
+void hflt(int s, int lf, u32 cap) {
+    if (s < 0 || s >= TRNH) return;
     trH[s].lf = lf;
     trH[s].cap = cap;
     trH[s].sc = 0;
 }
-void trh_loc(const u64 *a, u32 n) {
+void hloc(const u64 *a, u32 n) {
     if (n > 64) n = 64;
     trN = 0;
     for (u32 i = 0; i < n; i++) trL[i] = a[i];
     trN = n;
 }
-void trh_on(int s, int on) { if (s >= 0 && s < TR_NH) trH[s].on = on; }
-u64 trh_cnt(int s) { return s >= 0 && s < TR_NH ? atomic_load(&trH[s].cnt) : 0; }
-u32 trh_bk(int s, u32 *out, int max) {
-    if (s < 0 || s >= TR_NH) return 0;
-    int n = max < TR_NB ? max : TR_NB;
+void hon(int s, int on) { if (s >= 0 && s < TRNH) trH[s].on = on; }
+u64 hcnt(int s) { return s >= 0 && s < TRNH ? atomic_load(&trH[s].cnt) : 0; }
+u32 hbkt(int s, u32 *out, int max) {
+    if (s < 0 || s >= TRNH) return 0;
+    int n = max < TRNB ? max : TRNB;
     memcpy(out, trH[s].bk, n * 4);
     return n;
 }
-u64 trh_drp(void) { return atomic_load(&trP); }
-void trh_rst(void) {
+u64 hdrp(void) { return atomic_load(&trP); }
+void hrst(void) {
     trT = trn();
     atomic_store(&trD, 0);
     atomic_store(&trP, 0);
     memset(trG, 0, sizeof(trG));
-    for (int i = 0; i < TR_NH; i++) { atomic_store(&trH[i].cnt, 0); atomic_store(&trH[i].smp, 0); memset(trH[i].bk, 0, sizeof(trH[i].bk)); }
+    for (int i = 0; i < TRNH; i++) { atomic_store(&trH[i].cnt, 0); atomic_store(&trH[i].smp, 0); memset(trH[i].bk, 0, sizeof(trH[i].bk)); }
 }
-u64 trh_hd(void) { return atomic_load(&trD); }
-int trh_evs(u64 aft, trev *out, int max) {
+u64 hhd(void) { return atomic_load(&trD); }
+int hevs(u64 aft, trev *out, int max) {
     u64 hd = atomic_load(&trD);
-    u64 st = hd > TR_RN ? hd - TR_RN : 0;
+    u64 st = hd > TRRN ? hd - TRRN : 0;
     int n = 0;
     for (u64 i = st; i < hd && n < max; i++) {
-        trev *e = &trG[i % TR_RN];
+        trev *e = &trG[i % TRRN];
         if (e->seq != i + 1) continue;
         trev c = *e;
         if (c.seq != i + 1 || c.seq <= aft) continue;
@@ -389,7 +389,7 @@ int trh_evs(u64 aft, trev *out, int max) {
     }
     return n;
 }
-int trb_info(u32 idx, u64 *base, u64 *tlo, u64 *thi, u64 *end) {
+int binf(u32 idx, u64 *base, u64 *tlo, u64 *thi, u64 *end) {
     const struct mach_header_64 *h = (const struct mach_header_64 *)_dyld_get_image_header(idx);
     if (!h || h->magic != MH_MAGIC_64) return 0;
     intptr_t sl = _dyld_get_image_vmaddr_slide(idx);
@@ -409,7 +409,7 @@ int trb_info(u32 idx, u64 *base, u64 *tlo, u64 *thi, u64 *end) {
     *end = mx - xa + (u64)h;
     return *tlo != 0;
 }
-u32 trb_fns(u32 idx, u64 *out, u32 max) {
+u32 bfn(u32 idx, u64 *out, u32 max) {
     const struct mach_header_64 *h = (const struct mach_header_64 *)_dyld_get_image_header(idx);
     if (!h || h->magic != MH_MAGIC_64) return 0;
     intptr_t sl = _dyld_get_image_vmaddr_slide(idx);
@@ -445,7 +445,7 @@ u32 trb_fns(u32 idx, u64 *out, u32 max) {
 static u64 *tfA;
 static u32 tfN;
 static u64 tfL, tfH;
-void trs_fn(const u64 *a, u32 n, u64 lo, u64 hi) {
+void sfn(const u64 *a, u32 n, u64 lo, u64 hi) {
     u64 *c = (u64 *)malloc((n + 1) * 8);
     if (!c) return;
     memcpy(c, a, n * 8);
@@ -461,9 +461,9 @@ static u64 tfs(u64 pc) {
     }
     return lo ? tfA[lo - 1] : 0;
 }
-static trfq tqT[TR_FT];
+static trfq tqT[TRFT];
 static u64 tqL[8], tqA;
-static trsm tsR[TR_SN];
+static trsm tsR[TRSN];
 static _Atomic u64 tsH;
 static volatile int tsR_;
 static volatile u32 tsLb;
@@ -471,9 +471,9 @@ static u32 tsUs;
 static pthread_t tsT;
 static void tqa(u64 f, u32 lab, int slf) {
     u64 k = f | ((u64)lab << 56);
-    u32 h = (u32)((k * 0x9E3779B97F4A7C15ull) >> 40) & (TR_FT - 1);
+    u32 h = (u32)((k * 0x9E3779B97F4A7C15ull) >> 40) & (TRFT - 1);
     for (u32 j = 0; j < 64; j++) {
-        trfq *e = &tqT[(h + j) & (TR_FT - 1)];
+        trfq *e = &tqT[(h + j) & (TRFT - 1)];
         if (!e->key) e->key = k;
         if (e->key == k) { if (slf) e->slf++; else e->inc++; return; }
     }
@@ -526,7 +526,7 @@ static void *tsp(void *x) {
                 if (!slf) { tqa(fn[k], lab & 7, 1); slf = 1; } else tqa(fn[k], lab & 7, 0);
             }
             u64 q = atomic_fetch_add(&tsH, 1);
-            trsm *m = &tsR[q % TR_SN];
+            trsm *m = &tsR[q % TRSN];
             m->ts = trn(); m->tid = (u64)t; m->lab = lab;
             for (int k = 0; k < 5; k++) m->f[k] = fr[k];
         }
@@ -535,7 +535,7 @@ static void *tsp(void *x) {
     }
     return NULL;
 }
-int trs_go(u32 hz) {
+int sbeg(u32 hz) {
     if (tsR_ || !tfA) return 0;
     if (hz < 10) hz = 10;
     if (hz > 1000) hz = 1000;
@@ -544,55 +544,55 @@ int trs_go(u32 hz) {
     if (pthread_create(&tsT, NULL, tsp, NULL)) { tsR_ = 0; return 0; }
     return 1;
 }
-void trs_stop(void) {
+void sstp(void) {
     if (!tsR_) return;
     tsR_ = 0;
     pthread_join(tsT, NULL);
 }
-int trs_run(void) { return tsR_; }
-void trs_lab(u32 l) { tsLb = l & 7; }
-u32 trs_cur(void) { return tsLb; }
-u32 trs_fq(trfq *out, u32 max) {
+int srun(void) { return tsR_; }
+void slab(u32 l) { tsLb = l & 7; }
+u32 scur(void) { return tsLb; }
+u32 sfrq(trfq *out, u32 max) {
     u32 n = 0;
-    for (u32 i = 0; i < TR_FT && n < max; i++) if (tqT[i].key) out[n++] = tqT[i];
+    for (u32 i = 0; i < TRFT && n < max; i++) if (tqT[i].key) out[n++] = tqT[i];
     return n;
 }
-void trs_tot(u64 *o, u64 *all) { memcpy(o, tqL, sizeof(tqL)); *all = tqA; }
-void trs_clr(void) {
+void stot(u64 *o, u64 *all) { memcpy(o, tqL, sizeof(tqL)); *all = tqA; }
+void sclr(void) {
     int r = tsR_;
     u32 hz = tsUs ? 1000000 / tsUs : 100;
-    if (r) trs_stop();
+    if (r) sstp();
     memset(tqT, 0, sizeof(tqT));
     memset(tqL, 0, sizeof(tqL));
     tqA = 0;
     atomic_store(&tsH, 0);
     memset(tsR, 0, sizeof(tsR));
-    if (r) trs_go(hz);
+    if (r) sbeg(hz);
 }
-int trs_smp(u64 since, trsm *out, int max) {
+int ssmp(u64 snc, trsm *out, int max) {
     u64 hd = atomic_load(&tsH);
-    u64 st = hd > TR_SN ? hd - TR_SN : 0;
+    u64 st = hd > TRSN ? hd - TRSN : 0;
     int n = 0;
     for (u64 i = st; i < hd && n < max; i++) {
-        trsm c = tsR[i % TR_SN];
-        if (c.ts < since || !c.ts) continue;
+        trsm c = tsR[i % TRSN];
+        if (c.ts < snc || !c.ts) continue;
         out[n++] = c;
     }
     return n;
 }
-u64 trs_cnt(void) { return tqA; }
+u64 scnt(void) { return tqA; }
 static pthread_mutex_t tmL = PTHREAD_MUTEX_INITIALIZER;
 static u64 *tmA, *tmV;
 static u64 tmN, tmC;
 static int tmT, tmX, tmB;
 static unsigned char *tmK;
-double trm_dec(int ty, u64 r) {
+double vdec(int ty, u64 r) {
     if (ty == 0) { uint32_t b = (uint32_t)r; float f; memcpy(&f, &b, 4); return f; }
     if (ty == 1) { double d; memcpy(&d, &r, 8); return d; }
     if (ty == 2) return (double)(int32_t)(uint32_t)r;
     return (double)(int64_t)r;
 }
-int trm_rd(u64 a, int ty, u64 *raw) {
+int vrd(u64 a, int ty, u64 *raw) {
     u64 v = 0;
     size_t w = (ty == 0 || ty == 2) ? 4 : 8;
     if (!trr((void *)a, &v, w)) return 0;
@@ -612,7 +612,7 @@ static int tmm(int mode, double a, double b, double old, double cur) {
     }
     return 0;
 }
-u64 trm_first(int ty, int mode, double a, double b, u64 cap) {
+u64 vfst(int ty, int mode, double a, double b, u64 cap) {
     pthread_mutex_lock(&tmL);
     tmB = 1;
     free(tmA); free(tmV);
@@ -638,7 +638,7 @@ u64 trm_first(int ty, int mode, double a, double b, u64 cap) {
                 for (size_t k = 0; k + w <= len; k += w) {
                     u64 raw = 0;
                     memcpy(&raw, tmK + k, w);
-                    double v = trm_dec(ty, raw);
+                    double v = vdec(ty, raw);
                     if (!tmm(mode, a, b, 0, v)) continue;
                     u64 ad = addr + o + k;
                     if ((ad >= (u64)tmA && ad < (u64)tmA + tmC * 8) || (ad >= (u64)tmV && ad < (u64)tmV + tmC * 8) || (ad >= (u64)tmK && ad < (u64)tmK + (1 << 20))) continue;
@@ -656,14 +656,14 @@ u64 trm_first(int ty, int mode, double a, double b, u64 cap) {
     pthread_mutex_unlock(&tmL);
     return r;
 }
-u64 trm_next(int mode, double a, double b) {
+u64 vnxt(int mode, double a, double b) {
     pthread_mutex_lock(&tmL);
     tmB = 1;
     u64 k = 0;
     for (u64 i = 0; i < tmN; i++) {
         u64 raw;
-        if (!trm_rd(tmA[i], tmT, &raw)) continue;
-        double cur = trm_dec(tmT, raw), old = trm_dec(tmT, tmV[i]);
+        if (!vrd(tmA[i], tmT, &raw)) continue;
+        double cur = vdec(tmT, raw), old = vdec(tmT, tmV[i]);
         if (!tmm(mode, a, b, old, cur)) continue;
         tmA[k] = tmA[i]; tmV[k] = raw; k++;
     }
@@ -672,31 +672,31 @@ u64 trm_next(int mode, double a, double b) {
     pthread_mutex_unlock(&tmL);
     return k;
 }
-u64 trm_cnt(void) { return tmN; }
-int trm_trunc(void) { return tmX; }
-int trm_busy(void) { return tmB; }
-int trm_item(u64 i, u64 *ad, double *old, double *cur) {
+u64 vcnt(void) { return tmN; }
+int vtrn(void) { return tmX; }
+int vbsy(void) { return tmB; }
+int vitm(u64 i, u64 *ad, double *old, double *cur) {
     int r = 0;
     if (pthread_mutex_trylock(&tmL)) return 0;
     if (i < tmN) {
         u64 raw;
         *ad = tmA[i];
-        *old = trm_dec(tmT, tmV[i]);
-        *cur = trm_rd(tmA[i], tmT, &raw) ? trm_dec(tmT, raw) : NAN;
+        *old = vdec(tmT, tmV[i]);
+        *cur = vrd(tmA[i], tmT, &raw) ? vdec(tmT, raw) : NAN;
         r = 1;
     }
     pthread_mutex_unlock(&tmL);
     return r;
 }
-void trm_clr(void) {
+void vclr(void) {
     pthread_mutex_lock(&tmL);
     free(tmA); free(tmV);
     tmA = tmV = NULL; tmN = 0; tmX = 0;
     pthread_mutex_unlock(&tmL);
 }
 
-u64 trs_fnof(u64 pc) { return tfs(pc); }
-int trh_safe(u64 tgt) {
+u64 sof(u64 pc) { return tfs(pc); }
+int hsaf(u64 tgt) {
     u32 w[40];
     u32 n = 40;
     if (!trr((void *)tgt, w, sizeof(w))) { n = 12; if (!trr((void *)tgt, w, n * 4)) return 0; }
@@ -736,7 +736,7 @@ int trh_safe(u64 tgt) {
     }
     return 1;
 }
-void trs_rate(u32 hz) {
+void srat(u32 hz) {
     if (hz < 10) hz = 10;
     if (hz > 1000) hz = 1000;
     tsUs = 1000000 / hz;
@@ -766,7 +766,7 @@ static void twGd(int on) {
         sigaction(SIGBUS, &twO[1], NULL);
     }
 }
-#define TW_MX 12000
+#define TWMX 12000
 static int twh(u64 w) { return w >= 0x100000000ull && w < 0x800000000000ull && !(w & 7); }
 static int twi(u64 *h, u64 k) {
     u32 i = (u32)((k >> 3) * 0x9E3779B1u) & 65535;
@@ -777,19 +777,19 @@ static int twi(u64 *h, u64 k) {
     }
     return 0;
 }
-u32 trw_reg(const u64 *roots, u32 nr, u32 dp, u64 ilo, u64 ihi, trwn *out, u32 max) {
+u32 wreg(const u64 *rts, u32 nr, u32 dp, u64 ilo, u64 ihi, trwn *out, u32 max) {
     twGd(1);
     u64 *sn = (u64 *)calloc(65536, 8);
-    u64 *qa = (u64 *)malloc(TW_MX * 8);
-    u8 *qd = (u8 *)malloc(TW_MX);
-    u8 *qf = (u8 *)malloc(TW_MX);
+    u64 *qa = (u64 *)malloc(TWMX * 8);
+    u8 *qd = (u8 *)malloc(TWMX);
+    u8 *qf = (u8 *)malloc(TWMX);
     u8 *bf = (u8 *)malloc(0x400);
     u32 qh = 0, qt = 0, no = 0;
     u64 dl = trn() + 1500000000ull;
     u32 bud = 300000;
     if (!sn || !qa || !qd || !qf || !bf) goto done;
-    for (u32 i = 0; i < nr && qt < TW_MX; i++) {
-        if (twh(roots[i]) && twi(sn, roots[i])) { qa[qt] = roots[i]; qd[qt] = 0; qf[qt] = 8; qt++; }
+    for (u32 i = 0; i < nr && qt < TWMX; i++) {
+        if (twh(rts[i]) && twi(sn, rts[i])) { qa[qt] = rts[i]; qd[qt] = 0; qf[qt] = 8; qt++; }
     }
     while (qh < qt && no < max) {
         if ((no & 63) == 0 && trn() > dl) break;
@@ -831,7 +831,7 @@ u32 trw_reg(const u64 *roots, u32 nr, u32 dp, u64 ilo, u64 ihi, trwn *out, u32 m
                 for (u64 k = 0; k < ne && k < 512; k++) {
                     u64 p;
                     if (!trr((void *)(b + k * st), &p, 8)) break;
-                    if (twh(p) && qt < TW_MX && twi(sn, p)) { qa[qt] = p; qd[qt] = (u8)(d + 1); qf[qt] = 2; qt++; }
+                    if (twh(p) && qt < TWMX && twi(sn, p)) { qa[qt] = p; qd[qt] = (u8)(d + 1); qf[qt] = 2; qt++; }
                 }
             }
             for (u32 st = 24; st <= 512 && !hit; st += 8) {
@@ -847,7 +847,7 @@ u32 trw_reg(const u64 *roots, u32 nr, u32 dp, u64 ilo, u64 ihi, trwn *out, u32 m
                 }
                 if (good < 3 || good * 10 < tot * 8) continue;
                 hit = 1;
-                for (u64 k = 0; k < ne && qt < TW_MX; k++) {
+                for (u64 k = 0; k < ne && qt < TWMX; k++) {
                     u64 ea = b + k * st;
                     if (twi(sn, ea)) { qa[qt] = ea; qd[qt] = (u8)(d + 1); qf[qt] = 2; qt++; }
                 }
@@ -856,7 +856,7 @@ u32 trw_reg(const u64 *roots, u32 nr, u32 dp, u64 ilo, u64 ihi, trwn *out, u32 m
         }
         for (u32 i = 1; i < nw; i++) {
             u64 p = w[i];
-            if (twh(p) && qt < TW_MX - 1200 && twi(sn, p)) { qa[qt] = p; qd[qt] = (u8)(d + 1); qf[qt] = 0; qt++; }
+            if (twh(p) && qt < TWMX - 1200 && twi(sn, p)) { qa[qt] = p; qd[qt] = (u8)(d + 1); qf[qt] = 0; qt++; }
         }
     }
 done:
@@ -879,7 +879,7 @@ static void twb(task_t t, void *cx, unsigned ty, vm_range_t *r, unsigned n) {
         o->a = r[i].address; o->vt = w; o->sz = (u32)r[i].size; o->fl = 1;
     }
 }
-u32 trw_heap(u64 ilo, u64 ihi, u32 mn, u32 mx, trwn *out, u32 max) {
+u32 whp(u64 ilo, u64 ihi, u32 mn, u32 mx, trwn *out, u32 max) {
     vm_address_t *z = NULL;
     unsigned zn = 0;
     if (malloc_get_all_zones(0, NULL, &z, &zn) != KERN_SUCCESS || !z) return 0;
@@ -919,7 +919,7 @@ static void trb(task_t t, void *cx, unsigned ty, vm_range_t *r, unsigned n) {
         o->a = r[i].address; o->vt = w & TRM; o->sz = (u32)r[i].size; o->fl = (u32)hit | (ho << 8);
     }
 }
-u32 trw_refs(const u64 *tg, u32 nt, trwn *out, u32 max) {
+u32 wref(const u64 *tg, u32 nt, trwn *out, u32 max) {
     if (!nt || nt > 64) return 0;
     vm_address_t *z = NULL;
     unsigned zn = 0;
@@ -938,7 +938,7 @@ u32 trw_refs(const u64 *tg, u32 nt, trwn *out, u32 max) {
     free(c.bf);
     return c.n;
 }
-u32 trw_kids(u64 base, trwn *out, u32 max) {
+u32 wkid(u64 base, trwn *out, u32 max) {
     u64 b[0x60];
     if (!trr((void *)base, b, sizeof(b))) return 0;
     u32 n = 0;
@@ -953,12 +953,12 @@ u32 trw_kids(u64 base, trwn *out, u32 max) {
     }
     return n;
 }
-int trw_rd(u64 a, void *o, u32 n) { return trr((const void *)a, o, n); }
-#define TF_OBJ 640
-#define TF_WIN 0x300
-#define TF_SL (TF_WIN / 4)
+int wrd(u64 a, void *o, u32 n) { return trr((const void *)a, o, n); }
+#define TFOB 640
+#define TFWN 0x300
+#define TFSL (TFWN / 4)
 typedef struct { u64 a; u32 fail, dead, init, sz; } tgo;
-static tgo tgO[TF_OBJ];
+static tgo tgO[TFOB];
 static trfd *tgS;
 static u32 tgN;
 static u64 tgH[2048];
@@ -979,7 +979,7 @@ static void tfe(trfd *s, float fn) {
     if (s->rlen >= 3 && s->lt > s->rt0) {
         float du = (float)(s->lt - s->rt0) / 1000.f, dd = fabsf(s->runl - s->run0);
         if (du >= 0.4f && dd > 0.05f) {
-            s->crate = dd / du;
+            s->crt = dd / du;
             if (s->rdir == 1) {
                 if (s->runl <= 0.1f * s->run0 + 0.05f) {
                     s->cdn++;
@@ -1036,11 +1036,11 @@ static int tfh(u64 a) {
     }
     return 0;
 }
-u32 trf_add(const u64 *a, u32 n) {
+u32 fadd(const u64 *a, u32 n) {
     pthread_mutex_lock(&tgL);
-    if (!tgS) { tgS = (trfd *)calloc((size_t)TF_OBJ * TF_SL, sizeof(trfd)); if (tgS) tfT0 = trn(); }
+    if (!tgS) { tgS = (trfd *)calloc((size_t)TFOB * TFSL, sizeof(trfd)); if (tgS) tfT0 = trn(); }
     u32 k = 0;
-    for (u32 i = 0; i < n && tgS && tgN < TF_OBJ; i++) {
+    for (u32 i = 0; i < n && tgS && tgN < TFOB; i++) {
         if (!a[i] || (a[i] & 3)) continue;
         if (!tfh(a[i])) continue;
         memset(&tgO[tgN], 0, sizeof(tgo));
@@ -1050,7 +1050,7 @@ u32 trf_add(const u64 *a, u32 n) {
     pthread_mutex_unlock(&tgL);
     return k;
 }
-u32 trf_tick(void) {
+u32 ftik(void) {
     if (pthread_mutex_trylock(&tgL)) return 0;
     if (!tgS) { pthread_mutex_unlock(&tgL); return 0; }
     u64 now = trn();
@@ -1058,18 +1058,18 @@ u32 trf_tick(void) {
     u32 lb = tsLb & 7;
     u32 g = lb == 1 ? 1 : (lb == 0 ? 0 : ((lb == 2 || lb == 3 || lb == 6) ? 2 : 3));
     u32 chg = 0, al = 0;
-    u32 buf[TF_SL];
+    u32 buf[TFSL];
     for (u32 i = 0; i < tgN; i++) {
         tgo *o = &tgO[i];
         if (o->dead) continue;
-        u32 n = o->sz ? o->sz : TF_WIN;
+        u32 n = o->sz ? o->sz : TFWN;
         if (!trr((void *)o->a, buf, n)) {
-            if (n == TF_WIN && trr((void *)o->a, buf, 0x100)) { o->sz = 0x100; n = 0x100; }
+            if (n == TFWN && trr((void *)o->a, buf, 0x100)) { o->sz = 0x100; n = 0x100; }
             else { if (++o->fail >= 5) o->dead = 1; continue; }
         }
         al++;
         o->fail = 0;
-        trfd *s = &tgS[(size_t)i * TF_SL];
+        trfd *s = &tgS[(size_t)i * TFSL];
         u32 sl = n / 4;
         if (!o->init) { for (u32 k = 0; k < sl; k++) s[k].raw = buf[k]; o->init = 1; continue; }
         for (u32 k = 0; k < sl; k++) {
@@ -1082,14 +1082,14 @@ u32 trf_tick(void) {
     pthread_mutex_unlock(&tgL);
     return chg;
 }
-u32 trf_sum(trfs *out, u32 max, u32 minch) {
+u32 fsum(trfs *out, u32 max, u32 mnc) {
     pthread_mutex_lock(&tgL);
     u32 n = 0;
     for (u32 i = 0; tgS && i < tgN && n < max; i++) {
-        trfd *s = &tgS[(size_t)i * TF_SL];
-        u32 sl = (tgO[i].sz ? tgO[i].sz : TF_WIN) / 4;
+        trfd *s = &tgS[(size_t)i * TFSL];
+        u32 sl = (tgO[i].sz ? tgO[i].sz : TFWN) / 4;
         for (u32 k = 0; k < sl && n < max; k++) {
-            if (s[k].nch < minch) continue;
+            if (s[k].nch < mnc) continue;
             out[n].addr = tgO[i].a + k * 4; out[n].obj = i; out[n].off = k * 4; out[n].d = s[k];
             if (out[n].d.rdir == 1) tfe(&out[n].d, 0);
             n++;
@@ -1098,23 +1098,23 @@ u32 trf_sum(trfs *out, u32 max, u32 minch) {
     pthread_mutex_unlock(&tgL);
     return n;
 }
-int trf_slot(u32 obj, u32 off, trfd *out) {
+int fslt(u32 obj, u32 off, trfd *out) {
     int r = 0;
     pthread_mutex_lock(&tgL);
-    if (tgS && obj < tgN && off < (tgO[obj].sz ? tgO[obj].sz : TF_WIN) && tgO[obj].init) { *out = tgS[(size_t)obj * TF_SL + off / 4]; r = 1; }
+    if (tgS && obj < tgN && off < (tgO[obj].sz ? tgO[obj].sz : TFWN) && tgO[obj].init) { *out = tgS[(size_t)obj * TFSL + off / 4]; r = 1; }
     pthread_mutex_unlock(&tgL);
     return r;
 }
-int trf_obj(u32 i, u64 *a, u32 *sz) {
+int fobj(u32 i, u64 *a, u32 *sz) {
     int r = 0;
     pthread_mutex_lock(&tgL);
-    if (i < tgN) { *a = tgO[i].a; *sz = tgO[i].dead ? 0 : (tgO[i].sz ? tgO[i].sz : TF_WIN); r = 1; }
+    if (i < tgN) { *a = tgO[i].a; *sz = tgO[i].dead ? 0 : (tgO[i].sz ? tgO[i].sz : TFWN); r = 1; }
     pthread_mutex_unlock(&tgL);
     return r;
 }
-u32 trf_nobj(void) { return tgN; }
-void trf_stat(u32 *al, u64 *tk, u64 *cg) { *al = tfAl; *tk = tfTk; *cg = tfCg; }
-void trf_clr(void) {
+u32 fnum(void) { return tgN; }
+void fsta(u32 *al, u64 *tk, u64 *cg) { *al = tfAl; *tk = tfTk; *cg = tfCg; }
+void fclr(void) {
     pthread_mutex_lock(&tgL);
     free(tgS);
     tgS = NULL; tgN = 0; tfTk = 0; tfCg = 0; tfAl = 0;
@@ -1144,7 +1144,7 @@ static ssize_t (*tkSt)(int, const void *, size_t, int, const struct sockaddr *, 
 static ssize_t (*tkSm)(int, const struct msghdr *, int);
 static ssize_t (*tkRc)(int, void *, size_t, int);
 static ssize_t (*tkRf)(int, void *, size_t, int, struct sockaddr *, socklen_t *);
-static int tkfmt(const struct sockaddr *sa, char *ip, u32 *port) {
+static int tkfm(const struct sockaddr *sa, char *ip, u32 *port) {
     if (sa->sa_family == AF_INET) {
         const struct sockaddr_in *p = (const struct sockaddr_in *)sa;
         inet_ntop(AF_INET, &p->sin_addr, ip, 48);
@@ -1173,7 +1173,7 @@ static tkf *tkg(int fd, const struct sockaddr *dst) {
     }
     char ip[48] = {0};
     u32 pt = 0;
-    if (!tkfmt(sa, ip, &pt)) return e;
+    if (!tkfm(sa, ip, &pt)) return e;
     if (e && e->port == pt && !strcmp(e->ip, ip)) return e;
     pthread_mutex_lock(&tkL);
     int u = atomic_load(&tkU);
@@ -1227,7 +1227,7 @@ static ssize_t hRf(int fd, void *p, size_t n, int f, struct sockaddr *a, socklen
     if (r > 0) tkr(fd, p, r, 1, NULL);
     return r;
 }
-int trk_ini(void) {
+int kini(void) {
     static int dn;
     if (dn) return dn;
     mshk ms = (mshk)dlsym(RTLD_DEFAULT, "MSHookFunction");
@@ -1243,15 +1243,15 @@ int trk_ini(void) {
     tkOn = 1;
     return k;
 }
-void trk_on(int on) { tkOn = on; }
-void trk_clr(void) {
+void kon(int on) { tkOn = on; }
+void kclr(void) {
     pthread_mutex_lock(&tkL);
     atomic_store(&tkU, 0);
     memset((void *)tkM, 0, sizeof(tkM));
     pthread_mutex_unlock(&tkL);
 }
-int trk_cnt(void) { return atomic_load(&tkU); }
-int trk_get(int i, int *fd, char *ip, uint32_t *port, uint64_t *v, uint32_t *ns) {
+int kcnt(void) { return atomic_load(&tkU); }
+int kget(int i, int *fd, char *ip, uint32_t *port, uint64_t *v, uint32_t *ns) {
     if (i < 0 || i >= atomic_load(&tkU)) return 0;
     tkf *e = &tkT[i];
     *fd = e->fd; *port = e->port;
@@ -1261,7 +1261,7 @@ int trk_get(int i, int *fd, char *ip, uint32_t *port, uint64_t *v, uint32_t *ns)
     *ns = atomic_load(&e->ns);
     return 1;
 }
-int trk_smp(int i, uint32_t j, uint64_t *t, uint32_t *len, uint32_t *dir, uint8_t *out, uint32_t *n) {
+int ksmp(int i, uint32_t j, uint64_t *t, uint32_t *len, uint32_t *dir, uint8_t *out, uint32_t *n) {
     if (i < 0 || i >= atomic_load(&tkU) || j >= TK_S) return 0;
     tks *s = &tkT[i].s[j];
     if (!s->t) return 0;

@@ -35,10 +35,13 @@ final class SvVC: Sub, UITableViewDataSource, UITableViewDelegate {
         tbl.sectionHeaderHeight = 28
         tbl.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(tbl)
-        eml.text = "No saved dumps yet."
+        eml.text = "Nothing saved yet"
         eml.textColor = Thm.ter; eml.font = .systemFont(ofSize: 14)
         eml.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(eml)
+        let xb = UIBarButtonItem(image: sym("square.and.arrow.up.on.square.fill"), style: .plain, target: self, action: #selector(xal))
+        xb.accessibilityLabel = "Export all"
+        navigationItem.rightBarButtonItem = xb
         NSLayoutConstraint.activate([
             tbl.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
             tbl.bottomAnchor.constraint(equalTo: view.bottomAnchor),
@@ -55,7 +58,18 @@ final class SvVC: Sub, UITableViewDataSource, UITableViewDelegate {
         aut = Asv.sh.list()
         rcv = Set(Asv.sh.rcv().map { $0.url })
         eml.isHidden = !(fle.isEmpty && aut.isEmpty)
+        navigationItem.rightBarButtonItem?.isEnabled = eml.isHidden
         tbl.reloadData()
+    }
+    @objc private func xal() {
+        Hpt.tap()
+        let l = (fle + aut).map { $0.url }
+        guard !l.isEmpty else { return }
+        navigationItem.rightBarButtonItem?.isEnabled = false
+        FlMg.sh.all(l) { [weak self] u in
+            self?.navigationItem.rightBarButtonItem?.isEnabled = true
+            if let u = u { FlMg.sh.shre(u) }
+        }
     }
     private func lst(_ s: Int) -> [DFil] { s == 0 ? aut : fle }
     func numberOfSections(in t: UITableView) -> Int { 2 }
@@ -90,6 +104,7 @@ final class SvVC: Sub, UITableViewDataSource, UITableViewDelegate {
             if sec == 0 { Asv.sh.dlt(u); self.aut.remove(at: ip.row) } else { FlMg.sh.dlt(u); self.fle.remove(at: ip.row) }
             t.reloadData()
             self.eml.isHidden = !(self.fle.isEmpty && self.aut.isEmpty)
+            self.navigationItem.rightBarButtonItem?.isEnabled = self.eml.isHidden
             Hpt.tap(.medium)
             done(true)
         }

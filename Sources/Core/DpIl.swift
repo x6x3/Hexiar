@@ -55,12 +55,12 @@ enum DpIl {
         let ilo: UInt64 = 0x100000000
         let ihi: UInt64 = 0x300000000
         var wn = [trwn](repeating: trwn(), count: 2048)
-        let cnt = trw_heap(ilo, ihi, UInt32(sz), UInt32(sz + 256), &wn, 2048)
+        let cnt = whp(ilo, ihi, UInt32(sz), UInt32(sz + 256), &wn, 2048)
         var out = [[String: Any]]()
         for i in 0..<Int(cnt) {
             let obj = wn[i].a
             var d: [String: Any] = ["addr": String(format: "0x%llx", obj), "size": sz]
-            var fields = [[String: Any]]()
+            var flds = [[String: Any]]()
             for (nm, off, ty, st) in fds {
                 guard !st else { continue }
                 var fd: [String: Any] = ["name": nm, "offset": off, "type": ty]
@@ -95,9 +95,9 @@ enum DpIl {
                     var v: UInt64 = 0
                     if hrd(p, &v, 8) { fd["raw"] = String(format: "0x%llx", v) }
                 }
-                fields.append(fd)
+                flds.append(fd)
             }
-            d["fields"] = fields
+            d["fields"] = flds
             out.append(d)
             if out.count >= 64 { break }
         }
@@ -108,7 +108,7 @@ enum DpIl {
         let th = i2at()
         defer { i2dt(th) }
         guard let k = cls(cn) else { return [] }
-        var comps = [[String: Any]]()
+        var cmpl = [[String: Any]]()
         var it: UnsafeMutableRawPointer? = nil
         var n = 0
         while n < 4096 {
@@ -117,63 +117,9 @@ enum DpIl {
             let nm = fn(f)
             let ty = i2tn(g.pointee.fty != nil ? g.pointee.fty(f) : nil) as String
             if ty.contains("Transform") || ty.contains("Component") || ty.contains("Behaviour") || ty.contains("Renderer") {
-                comps.append(["name": nm, "type": ty, "offset": Int(g.pointee.fof(f))])
+                cmpl.append(["name": nm, "type": ty, "offset": Int(g.pointee.fof(f))])
             }
         }
-        return comps
-    }
-    static func rcl() -> [String: Any] {
-        guard i2ld() else { return ["err": "no il2cpp"] }
-        let th = i2at()
-        defer { i2dt(th) }
-        let bs = i2bs()
-        var tgt = [[String: Any]]()
-        if let k = cls("Physics", "UnityEngine") {
-            var it: UnsafeMutableRawPointer? = nil
-            var mc = 0
-            while mc < 8192 {
-                guard let m = g.pointee.cmth(k, &it) else { break }
-                mc += 1
-                let nm = mn(m)
-                if nm.contains("Raycast") || nm.contains("SphereCast") || nm.contains("BoxCast") {
-                    let a = i2mp(m)
-                    let pt = i2pt(m) as? [String] ?? []
-                    var d: [String: Any] = ["name": nm, "params": pt]
-                    if a != 0 { d["rva"] = i2ra(a, bs) as String }
-                    tgt.append(d)
-                }
-            }
-        }
-        return ["raycasts": tgt]
-    }
-    static func ful() -> [String: Any] {
-        guard i2ld() else { return ["err": "no il2cpp"] }
-        let th = i2at()
-        defer { i2dt(th) }
-        let bs = i2bs()
-        let wr = IlWr(FlMg.sh.dir.appendingPathComponent("il2cpp_full_\(Ut.stp()).jsonl"))
-        var tc = 0, tm = 0, tf = 0
-        for a in i2as() as? [[String: Any]] ?? [] {
-            let n = a["name"] as? String ?? ""
-            guard let pn = a["img"] as? NSNumber,
-                  let im = UnsafeRawPointer(bitPattern: UInt(truncating: pn)) else { continue }
-            if IlIn.sys(n) { continue }
-            let cc = i2ic(im)
-            for j in 0..<cc {
-                autoreleasepool {
-                    guard let k = i2ik(im, j) else { return }
-                    guard let d = i2cd(k, bs) as? [String: Any] else { return }
-                    var e = d
-                    e["assembly"] = n
-                    tc += 1
-                    tm += d["nm"] as? Int ?? 0
-                    tf += d["nf"] as? Int ?? 0
-                    if JSONSerialization.isValidJSONObject(e),
-                       let x = try? JSONSerialization.data(withJSONObject: e, options: [.withoutEscapingSlashes]) { wr.add(x) }
-                }
-            }
-        }
-        wr.end()
-        return ["total": tc, "methods": tm, "fields": tf, "file": wr.path]
+        return cmpl
     }
 }

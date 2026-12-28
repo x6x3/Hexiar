@@ -156,12 +156,12 @@ final class Aut {
         let ti = TrIn.sh
         if !ti.ini() { wn("main image not found, region tracing limited") }
         ti.rbs()
-        trs_clr(); trh_rst(); trf_clr()
+        sclr(); hrst(); fclr()
         t0n = trn()
         if !ti.sgo(lt ? 50 : 100) { wn("sampler did not start (no function table)") }
-        trs_lab(0)
+        slab(0)
         if sbf == nil { sbf = UnsafeMutablePointer<trsm>.allocate(capacity: 700) }
-        if Cfg.sh.skt { _ = trk_ini(); trk_clr(); trk_on(1) }
+        if Cfg.sh.skt { _ = kini(); kclr(); kon(1) }
         lk.lock(); tms.removeAll(); lk.unlock()
         var nt = [DispatchSourceTimer]()
         nt.append(mkt(tq, lt ? 0.2 : 0.1) { [weak self] in self?.tik() })
@@ -178,7 +178,7 @@ final class Aut {
         aq.asyncAfter(deadline: .now() + 35) { [weak self] in self?.ahk() }
         if Cfg.sh.ast {
             stg.enter()
-            DispatchQueue.global(qos: .background).asyncAfter(deadline: .now() + 4) { [weak self] in
+            DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 4) { [weak self] in
                 defer { self?.stg.leave() }
                 guard let self = self, self.isOn else { return }
                 self.sta()
@@ -196,7 +196,8 @@ final class Aut {
             let u = dir.appendingPathComponent("static_\(Ut.stp()).json")
             do {
                 try s.write(to: u, atomically: true, encoding: .utf8)
-                lk.lock(); stc = u; lk.unlock()
+                lk.lock(); let late = !run; if !late { stc = u }; lk.unlock()
+                if late { try? FileManager.default.removeItem(at: u) }
             } catch {
                 wn("static snapshot write failed")
             }
@@ -213,14 +214,14 @@ final class Aut {
         let ti = TrIn.sh
         lk.lock(); let ak = Set(ahs.keys); lk.unlock()
         for (r, _, _, on, _) in ti.hks_() where on && ak.contains(r) { ti.unh(r) }
-        trs_lab(0)
-        trs_rate(lit ? 50 : 100)
-        trk_on(0)
+        slab(0)
+        srat(lit ? 50 : 100)
+        kon(0)
     }
     func tik() {
         guard isOn, bzT.tk() else { return }
         defer { bzT.fr() }
-        _ = trf_tick()
+        _ = ftik()
         tkn += 1
     }
     func tch(_ p: UITouch.Phase, _ x: Double, _ y: Double, _ id: UInt) {
@@ -270,7 +271,6 @@ final class Aut {
     func pup(_ n: UInt64) {
         lk.lock()
         guard run else { lk.unlock(); return }
-        var ev: String?
         var l: UInt32 = 0
         var bp = 0
         let pri = [0, 1, 3, 4, 5, 6, 2, 0]
@@ -285,22 +285,32 @@ final class Aut {
             plt = n
             cur = l
             if phl.count < 4000 { phl.append(["t": t, "label": TrIn.lbn[Int(l)]]) }
-            trs_lab(l)
-            ev = TrIn.lbn[Int(l)]
+            slab(l)
         }
         lk.unlock()
-        if let e = ev { DyRc.sh.rec("phase", ["label": e]) }
+    }
+    private func sane(_ v: Double) -> Bool { v == 0 || (v.isFinite && abs(v) >= 0.001 && abs(v) <= 10_000_000) }
+    private static let gnm = ["hp": "bounded", "gold": "counter", "cd": "countdown", "pos": "vector"]
+    func wts() -> [[String: Any]] {
+        lk.lock(); defer { lk.unlock() }
+        return awt.values.filter { $0.ok && $0.n > 0 && sane($0.mn) && sane($0.mx) }.sorted { $0.n > $1.n }.prefix(100).map { w in
+            ["addr": Ut.hex(w.a), "group": Aut.gnm[w.cat] ?? w.cat, "value": jd(vdec(w.ty, w.raw)), "min": jd(w.mn), "max": jd(w.mx), "changes": w.n]
+        }
+    }
+    func nums() -> (hk: Int, wt: Int) {
+        lk.lock(); let w = awl.count; let h = ahs.count; lk.unlock()
+        return (Hk.cnt + h, w)
     }
     func phn() -> String { lk.lock(); defer { lk.unlock() }; return TrIn.lbn[Int(cur)] }
     func fns(_ a: UInt64, _ b: UInt64) -> Set<UInt> {
         guard let bf = sbf else { return [] }
-        let m = Int(trs_smp(a, bf, 700))
+        let m = Int(ssmp(a, bf, 700))
         var s = Set<UInt>()
         for i in 0..<m where bf[i].ts <= b {
             withUnsafeBytes(of: bf[i].f) { r in
                 for k in 0..<5 {
                     let p = r.loadUnaligned(fromByteOffset: k * 8, as: UInt64.self)
-                    if p != 0 { let f = trs_fnof(p); if f != 0 { s.insert(UInt(f)) } }
+                    if p != 0 { let f = sof(p); if f != 0 { s.insert(UInt(f)) } }
                 }
             }
         }
@@ -314,14 +324,14 @@ final class Aut {
         lk.lock(); let ws = awl; lk.unlock()
         for w in ws where w.act {
             var r: UInt64 = 0
-            guard trm_rd(UInt64(w.a), w.ty, &r) != 0 else { continue }
-            if !w.ok { w.raw = r; w.ok = true; w.mn = trm_dec(w.ty, r); w.mx = w.mn; continue }
+            guard vrd(UInt64(w.a), w.ty, &r) != 0 else { continue }
+            if !w.ok { w.raw = r; w.ok = true; w.mn = vdec(w.ty, r); w.mx = w.mn; continue }
             if r == w.raw { continue }
             let o = w.raw
             w.raw = r
             chg(w, o, r, n)
         }
-        if bst != 0 && n > bst { bst = 0; trs_rate(lit ? 50 : 100) }
+        if bst != 0 && n > bst { bst = 0; srat(lit ? 50 : 100) }
         if n - lbs >= 700_000_000 {
             lbs = n
             let s = fns(n > 650_000_000 ? n - 650_000_000 : 0, n)
@@ -329,8 +339,9 @@ final class Aut {
         }
     }
     private func chg(_ w: AW, _ o: UInt64, _ r: UInt64, _ n: UInt64) {
-        let ov = trm_dec(w.ty, o), nv = trm_dec(w.ty, r)
+        let ov = vdec(w.ty, o), nv = vdec(w.ty, r)
         w.n += 1
+        if !sane(ov) || !sane(nv) { return }
         w.mn = min(w.mn, nv); w.mx = max(w.mx, nv)
         let ph = phn()
         let keep = w.cat != "pos" || w.n <= 30 || w.n % 20 == 0
@@ -348,7 +359,7 @@ final class Aut {
                 if w.ne >= 8 && Double(n - w.fe) / 1e9 / Double(w.ne) < 1.5 { w.nsy = true; return }
                 ldm = n
                 lk.lock(); dmu = n + 800_000_000; lk.unlock()
-                if !lit { trs_rate(200); bst = n + 1_200_000_000 }
+                if !lit { srat(200); bst = n + 1_200_000_000 }
                 pup(n)
                 evt(w, ov, nv, n, "dmg")
             }
@@ -386,7 +397,7 @@ final class Aut {
             default: self.cBy.add(s); if self.buy.count < 600 { self.buy.append(e) }
             }
             self.lk.unlock()
-            DyRc.sh.rec("autoEvent", ["kind": k, "addr": Ut.hex(w.a), "old": self.jd(ov), "new": self.jd(nv), "functions": s.count])
+            DyRc.sh.rec("watch", ["change": nv < ov ? "down" : "up", "group": Aut.gnm[w.cat] ?? w.cat, "addr": Ut.hex(w.a), "old": self.jd(ov), "new": self.jd(nv), "functions": s.count])
         }
     }
     func jd(_ d: Double) -> Double { d.isFinite ? d : 0 }
@@ -396,7 +407,7 @@ final class Aut {
         var a: UInt64 = 0
         var sz: UInt32 = 0
         var o = ""
-        if trf_obj(i, &a, &sz) != 0 {
+        if fobj(i, &a, &sz) != 0 {
             var v: UInt64 = 0
             if hrd(UnsafeRawPointer(bitPattern: UInt(a)), &v, 8) {
                 let u = UInt(v & 0x7fffffffff)
@@ -409,7 +420,7 @@ final class Aut {
     func oba(_ i: UInt32) -> String {
         var a: UInt64 = 0
         var sz: UInt32 = 0
-        return trf_obj(i, &a, &sz) != 0 ? Ut.hex(UInt(a)) : ""
+        return fobj(i, &a, &sz) != 0 ? Ut.hex(UInt(a)) : ""
     }
     func ana(_ fo: Bool = false) {
         guard fo || isOn, bzA.tk() else { return }
@@ -417,7 +428,7 @@ final class Aut {
         let cap = 60000
         let buf = UnsafeMutablePointer<trfs>.allocate(capacity: cap)
         defer { buf.deallocate() }
-        let n = Int(trf_sum(buf, UInt32(cap), 2))
+        let n = Int(fsum(buf, UInt32(cap), 2))
         if n >= cap && an0 % 10 == 0 { wn("changed slots hit the \(cap) cap, later objects were not analysed") }
         let el = max(1.0, Double(trn() - t0n) / 1e9)
         ovc = [:]
@@ -440,6 +451,7 @@ final class Aut {
                 if d.nch > 600 { sc -= Double(min(d.nch, 6000)) * 0.1 }
                 let gt: Int32 = d.gk & 1 != 0 ? 2 : 0
                 let cv: Double = gt == 2 ? Double(Int32(bitPattern: d.raw)) : jf(v)
+                if !sane(cv) || cv < 0 { continue }
                 let r: [String: Any] = ["addr": Ut.hex(UInt(s.addr)), "type": gt == 2 ? "i32" : "f32", "value": cv, "increments": d.sinc, "periodic": d.sper,
                                         "avgIncrement": jd(av), "perSecond": jd(Double(d.ssum) / el), "bigDrops": d.big, "changes": d.nch,
                                         "object": oba(s.obj), "vtable": ovt(s.obj), "offset": Ut.hex(UInt(s.off)), "score": jd(sc)]
@@ -447,23 +459,23 @@ final class Aut {
             }
             guard v.isFinite else { continue }
             let cc = d.cdn + d.cun
-            if cc >= 1 || (d.cdp >= 2 && d.jup >= 1) {
+            if (cc >= 1 || (d.cdp >= 2 && d.jup >= 1)) && sane(Double(v)) && v >= 0 && v <= 3600 && d.jmv <= 3600 {
                 var sc = Double(d.cdn) * 6 + Double(d.cdk) * 8 + Double(d.jup) * 2 + Double(d.cun) * 3 + Double(d.cdp)
-                if d.crate >= 0.5 && d.crate <= 2 { sc += 8 } else if d.crate >= 0.1 && d.crate <= 10 { sc += 3 }
-                let du: Double = d.crate > 0 ? Double(d.jmv > 0 ? d.jmv : d.run0) / Double(d.crate) : 0
+                if d.crt >= 0.5 && d.crt <= 2 { sc += 8 } else if d.crt >= 0.1 && d.crt <= 10 { sc += 3 }
+                let du: Double = d.crt > 0 ? Double(d.jmv > 0 ? d.jmv : d.run0) / Double(d.crt) : 0
                 let r: [String: Any] = ["addr": Ut.hex(UInt(s.addr)), "value": jf(v), "jumpTo": jf(d.jmv), "durationSec": jd(du), "countdownRuns": d.cdn, "partialRuns": d.cdp,
-                                        "matchedJumps": d.cdk, "jumps": d.jup, "ratePerSec": jf(d.crate), "countUpResets": d.cun, "changes": d.nch,
+                                        "matchedJumps": d.cdk, "jumps": d.jup, "ratePerSec": jf(d.crt), "countUpResets": d.cun, "changes": d.nch,
                                         "object": oba(s.obj), "vtable": ovt(s.obj), "offset": Ut.hex(UInt(s.off)), "score": jd(sc)]
                 cd.append((sc, r, UInt(s.addr)))
             }
-            if v >= 1 && v <= 10000 && d.nch >= 2 && d.mn >= -0.001 && (d.drp + d.up) > 0 && (d.sper < 3 || d.drp > 0) {
+            if v >= 1 && v <= 10000 && d.nch >= 2 && d.mn >= -0.001 && (d.drp + d.up) > 0 && (d.sper < 3 || d.drp > 0) && !(d.drp == 0 && d.up > 20) {
                 var bm: Float = 0
                 var bo = 0
                 var bd = 99
                 var bst = false
                 for k in -16...16 where k != 0 {
                     let o2 = Int(s.off) + k * 4
-                    guard o2 >= 0, trf_slot(s.obj, UInt32(o2), &t) != 0 else { continue }
+                    guard o2 >= 0, fslt(s.obj, UInt32(o2), &t) != 0 else { continue }
                     let m = Float(bitPattern: t.raw)
                     guard m.isFinite, m >= max(1, v - 0.001), m <= 20000, d.mx <= m * 1.001 + 0.01 else { continue }
                     if abs(k) < bd { bd = abs(k); bm = m; bo = o2; bst = t.nch <= 3 }
@@ -496,7 +508,7 @@ final class Aut {
                 var ok = true
                 var mv = 0
                 for k in 0..<3 {
-                    if trf_slot(s.obj, UInt32(b + k * 4), &tx[k]) == 0 { ok = false; break }
+                    if fslt(s.obj, UInt32(b + k * 4), &tx[k]) == 0 { ok = false; break }
                     let f = Float(bitPattern: tx[k].raw)
                     if !f.isFinite || abs(f) > 1e6 || (f != 0 && abs(f) < 1e-6) { ok = false; break }
                     if tx[k].nch >= 4 && Double(tx[k].sad) / Double(tx[k].nch) <= 50 { mv += 1 }
@@ -684,7 +696,7 @@ final class Aut {
         let mx = 8000
         var nd = [trwn](repeating: trwn(), count: mx)
         let ra = rs.map { UInt64($0.1) }
-        let n = Int(trw_reg(ra, UInt32(ra.count), 3, UInt64(ti.bas), UInt64(ti.iend), &nd, UInt32(mx)))
+        let n = Int(wreg(ra, UInt32(ra.count), 3, UInt64(ti.bas), UInt64(ti.iend), &nd, UInt32(mx)))
         var t1 = [UInt64](), t2 = [UInt64]()
         var vts = [String: Int]()
         var nw = [[String: Any]]()
@@ -697,13 +709,13 @@ final class Aut {
             all.append(o.a)
         }
         var adn = UInt32(0)
-        adn += trf_add(t1, UInt32(min(t1.count, 420)))
-        adn += trf_add(t2, UInt32(min(t2.count, 100)))
+        adn += fadd(t1, UInt32(min(t1.count, 420)))
+        adn += fadd(t2, UInt32(min(t2.count, 100)))
         var hv = 0
         if (wk % 3 == 0 || t1.count < 24) && ti.iend > 0 {
             let hm = 40000
             var hb = [trwn](repeating: trwn(), count: hm)
-            let m = Int(trw_heap(UInt64(ti.bas), UInt64(ti.iend), 0x80, 0x2000, &hb, UInt32(hm)))
+            let m = Int(whp(UInt64(ti.bas), UInt64(ti.iend), 0x80, 0x2000, &hb, UInt32(hm)))
             var g = [UInt64: [Int]]()
             for i in 0..<m { g[hb[i].vt, default: []].append(i) }
             let gs = g.filter { $0.value.count >= 2 && $0.value.count <= 300 }.sorted { hb[$0.value[0]].sz > hb[$1.value[0]].sz }
@@ -714,7 +726,7 @@ final class Aut {
                 vts[Ut.hex(UInt(vt) &- ti.bas) + " heap", default: 0] += ix.count
             }
             hv = hs.count
-            adn += trf_add(hs, UInt32(hs.count))
+            adn += fadd(hs, UInt32(hs.count))
             all += hs
         }
         lk.lock()
@@ -722,7 +734,7 @@ final class Aut {
         for (k, v) in vts { vtc[k] = max(vtc[k] ?? 0, v) }
         lk.unlock()
         var w: [String: Any] = ["t": tm(trn()), "walk": wk, "roots": rs.map { ["name": $0.0, "addr": Ut.hex($0.1)] as [String: Any] }, "nodes": n,
-                                "tier1": t1.count, "tier2": t2.count, "heapObjects": hv, "tracked": Int(trf_nobj()), "addedToTracker": adn, "newObjects": nw.count]
+                                "tier1": t1.count, "tier2": t2.count, "heapObjects": hv, "tracked": Int(fnum()), "addedToTracker": adn, "newObjects": nw.count]
         if !nw.isEmpty { w["newSample"] = Array(nw.prefix(40)) }
         var tr = [[String: Any]]()
         do {
@@ -753,12 +765,12 @@ final class Aut {
         let ti = TrIn.sh
         let mx = 300
         var nd = [trwn](repeating: trwn(), count: mx)
-        let n = Int(trw_refs(tg, UInt32(tg.count), &nd, UInt32(mx)))
+        let n = Int(wref(tg, UInt32(tg.count), &nd, UInt32(mx)))
         var ow = [[String: Any]]()
         var add = [UInt64]()
         var kb = [trwn](repeating: trwn(), count: 24)
         func kd(_ a: UInt64) -> [[String: Any]] {
-            let k = Int(trw_kids(a, &kb, 24))
+            let k = Int(wkid(a, &kb, 24))
             var r = [[String: Any]]()
             for j in 0..<k {
                 let c = kb[j]
@@ -769,7 +781,7 @@ final class Aut {
         }
         func snp(_ a: UInt64, _ tag: String) {
             var b = [UInt8](repeating: 0, count: 0x300)
-            if trw_rd(a, &b, 0x300) != 0 && sns.count < 60 {
+            if wrd(a, &b, 0x300) != 0 && sns.count < 60 {
                 sns.append(["t": tm(trn()), "tag": tag, "object": Ut.hex(UInt(a)), "hex": b.map { String(format: "%02x", $0) }.joined()])
             }
         }
@@ -788,7 +800,7 @@ final class Aut {
         }
         var hk = [[String: Any]]()
         for t in tg.prefix(6) { hk.append(["object": Ut.hex(UInt(t)), "children": kd(t)]) }
-        let ad = trf_add(add, UInt32(add.count))
+        let ad = fadd(add, UInt32(add.count))
         lk.lock()
         ows.append(["t": tm(trn()), "pass": owc, "targets": tg.map { Ut.hex(UInt($0)) }, "owners": ow, "hpObjectChildren": hk, "addedToTracker": ad])
         if ows.count > 6 { ows.remove(at: 1) }
@@ -804,7 +816,7 @@ final class Aut {
         lk.unlock()
         func sz(_ r: UInt) -> Bool {
             let a = UInt64(ti.bas + r)
-            return trs_fnof(a + 16) == a && trh_safe(a) != 0
+            return sof(a + 16) == a && hsaf(a) != 0
         }
         for (r, sf, _) in ti.hot(80) where cnt < 10 && sf >= 3 {
             lk.lock(); let ex = ahs[r] != nil; lk.unlock()
@@ -888,6 +900,6 @@ final class Aut {
         lk.unlock()
         let k = cnt()
         return ["running": r, "hp": k.hp, "gold": k.go, "cooldown": k.cd, "entities": k.en, "topHP": a, "topGold": b, "topCooldown": c, "topPosition": d,
-                "damageEvents": de, "samples": trs_cnt(), "tracked": Int(trf_nobj())]
+                "damageEvents": de, "samples": scnt(), "tracked": Int(fnum())]
     }
 }

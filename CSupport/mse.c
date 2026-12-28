@@ -50,6 +50,8 @@ static seg *sg[SEGM];
 static _Atomic u64 rn;
 static _Atomic int bsy, stp, trc;
 static int sty = -1, slen;
+static u32 smk;
+static pthread_rwlock_t rwl = PTHREAD_RWLOCK_INITIALIZER;
 static char err[128];
 static msq qs[10];
 static xr xl[XMAX];
@@ -61,14 +63,14 @@ static u32 rc;
 static _Atomic u64 dn, tot;
 static _Atomic u32 ri, rtot;
 static void sete(const char *m) { snprintf(err, sizeof err, "%s", m); }
-const char *mse_err(void) { return err; }
-int mse_bsy(void) { return atomic_load(&bsy); }
-void mse_stp(void) { atomic_store(&stp, 1); }
-u64 mse_cnt(void) { return atomic_load(&rn); }
-int mse_trc(void) { return atomic_load(&trc); }
-int mse_len(void) { return slen; }
-int mse_sty(void) { return sty; }
-int mse_sz(int ty) {
+const char *merr(void) { return err; }
+int mbsy(void) { return atomic_load(&bsy); }
+void mstp(void) { atomic_store(&stp, 1); }
+u64 mcnt(void) { return atomic_load(&rn); }
+int mtrc(void) { return atomic_load(&trc); }
+int mlen(void) { return slen; }
+int msty(void) { return sty; }
+int msz(int ty) {
     switch (ty) {
         case 1: case 5: return 4;
         case 2: case 6: return 8;
@@ -77,7 +79,7 @@ int mse_sz(int ty) {
         default: return 0;
     }
 }
-double mse_prg(u32 *a, u32 *b, u64 *f) {
+double mprg(u32 *a, u32 *b, u64 *f) {
     *a = atomic_load(&ri);
     *b = atomic_load(&rtot);
     *f = atomic_load(&rn);
@@ -86,18 +88,21 @@ double mse_prg(u32 *a, u32 *b, u64 *f) {
 }
 static u64 avl(void) {
 #if TARGET_OS_IPHONE
-    return (u64)os_proc_available_memory();
+    u64 v = (u64)os_proc_available_memory();
+    return v ? v : 1ull << 33;
 #else
     return 1ull << 33;
 #endif
 }
 static void clr(void) {
+    pthread_rwlock_wrlock(&rwl);
     for (int i = 0; i < SEGM; i++) if (sg[i]) { munmap(sg[i], sizeof(seg)); sg[i] = NULL; }
     atomic_store(&rn, 0);
     atomic_store(&trc, 0);
     nx = 0;
+    pthread_rwlock_unlock(&rwl);
 }
-void mse_clr(void) {
+void mclr(void) {
     if (atomic_load(&bsy)) return;
     clr();
     sty = -1;
@@ -146,7 +151,7 @@ static int qry(msq *q, int ty, const char *src, int nby) {
     char b[600];
     memset(q, 0, sizeof *q);
     q->ty = ty;
-    q->sz = mse_sz(ty);
+    q->sz = msz(ty);
     if (ty == 8) {
         size_t l = strlen(src);
         if (!l) { sete("Empty text"); return -1; }
@@ -256,7 +261,7 @@ static int qry(msq *q, int ty, const char *src, int nby) {
     sete("Bad type");
     return -1;
 }
-int mse_enc(int ty, const char *s, uint8_t *out, int max) {
+int menc(int ty, const char *s, uint8_t *out, int max) {
     if (ty == 7) ty = 2;
     msq q;
     if (qry(&q, ty, s, 0) != 0) return -1;
@@ -272,12 +277,12 @@ int mse_enc(int ty, const char *s, uint8_t *out, int max) {
     memcpy(out, &q.eb, q.sz);
     return q.sz;
 }
-int mse_rd(uint64_t a, void *o, int n) {
+int mrd(uint64_t a, void *o, int n) {
     if (n <= 0) return 0;
     vm_size_t g = 0;
     return vm_read_overwrite(mach_task_self(), (vm_address_t)a, (vm_size_t)n, (vm_address_t)o, &g) == KERN_SUCCESS && g == (vm_size_t)n;
 }
-int mse_wr(uint64_t a, const void *s, int n) {
+int mwr(uint64_t a, const void *s, int n) {
     if (n <= 0) return 0;
     task_t t = mach_task_self();
     if (vm_write(t, (vm_address_t)a, (vm_offset_t)s, (mach_msg_type_number_t)n) == KERN_SUCCESS) return 1;
@@ -294,7 +299,8 @@ int mse_wr(uint64_t a, const void *s, int n) {
     vm_protect(t, pg, len, FALSE, bi.protection);
     return ok;
 }
-int mse_pag(uint64_t from, int n, uint64_t *adr, uint8_t *typ) {
+int mpag(uint64_t from, int n, uint64_t *adr, uint8_t *typ) {
+    pthread_rwlock_rdlock(&rwl);
     u64 c = atomic_load(&rn);
     int k = 0;
     for (u64 i = from; i < c && k < n; i++, k++) {
@@ -303,6 +309,7 @@ int mse_pag(uint64_t from, int n, uint64_t *adr, uint8_t *typ) {
         adr[k] = s->a[i % SEGN];
         typ[k] = s->t[i % SEGN];
     }
+    pthread_rwlock_unlock(&rwl);
     return k;
 }
 static int cmpu(const void *a, const void *b) {
@@ -311,22 +318,35 @@ static int cmpu(const void *a, const void *b) {
 }
 static inline void psh(u64 *ta, u32 *tn, u64 a, int ty) {
     if (*tn < TCAP) ta[(*tn)++] = (a << 4) | (u64)ty;
+    else atomic_store(&trc, 1);
 }
+#define BLK(c, T, X) for (size_t i = 0; i < c;) { \
+    size_t e = i + 64 < c ? i + 64 : c; \
+    u32 m = 0; \
+    for (size_t j = i; j < e; j++) m |= (u32)(X(j)); \
+    if (m) for (size_t j = i; j < e; j++) if (X(j)) psh(ta, tn, base + j * sizeof(T), q->ty); \
+    i = e; }
 static void kern(const msq *q, const u8 *b, size_t n, size_t rd, u64 base, u64 *ta, u32 *tn) {
     int ex = q->pl == 0;
     switch (q->ty) {
         case 1: {
             const uint32_t *p = (const uint32_t *)b;
             size_t c = n / 4;
-            if (ex) { uint32_t t = (uint32_t)q->eb; for (size_t i = 0; i < c; i++) if (p[i] == t) psh(ta, tn, base + i * 4, 1); }
-            else { float lo = (float)q->lo, hi = (float)q->hi; const float *f = (const float *)b; for (size_t i = 0; i < c; i++) { float x = f[i]; if (x >= lo && x <= hi) psh(ta, tn, base + i * 4, 1); } }
+            uint32_t t = (uint32_t)q->eb;
+            float lo = (float)q->lo, hi = (float)q->hi;
+            const float *f = (const float *)b;
+#define X1(j) (p[j] == t)
+#define X2(j) ((f[j] >= lo) & (f[j] <= hi))
+            if (ex) { BLK(c, float, X1) } else { BLK(c, float, X2) }
             break;
         }
         case 2: {
             const uint64_t *p = (const uint64_t *)b;
             size_t c = n / 8;
-            if (ex) { u64 t = q->eb; for (size_t i = 0; i < c; i++) if (p[i] == t) psh(ta, tn, base + i * 8, 2); }
-            else { double lo = q->lo, hi = q->hi; const double *f = (const double *)b; for (size_t i = 0; i < c; i++) { double x = f[i]; if (x >= lo && x <= hi) psh(ta, tn, base + i * 8, 2); } }
+            u64 t = q->eb;
+            double lo = q->lo, hi = q->hi;
+            const double *f = (const double *)b;
+            if (ex) { BLK(c, double, X1) } else { BLK(c, double, X2) }
             break;
         }
         case 3: {
@@ -345,15 +365,17 @@ static void kern(const msq *q, const u8 *b, size_t n, size_t rd, u64 base, u64 *
         case 5: {
             const int32_t *p = (const int32_t *)b;
             size_t c = n / 4;
-            if (ex) { int32_t t = (int32_t)q->il; for (size_t i = 0; i < c; i++) if (p[i] == t) psh(ta, tn, base + i * 4, 5); }
-            else for (size_t i = 0; i < c; i++) if (p[i] >= q->il && p[i] <= q->ih) psh(ta, tn, base + i * 4, 5);
+            int32_t t = (int32_t)q->il;
+            i64 lo = q->il, hi = q->ih;
+#define X3(j) (((i64)p[j] >= lo) & ((i64)p[j] <= hi))
+            if (ex) { BLK(c, int32_t, X1) } else { BLK(c, int32_t, X3) }
             break;
         }
         case 6: {
             const int64_t *p = (const int64_t *)b;
             size_t c = n / 8;
-            if (ex) { i64 t = q->il; for (size_t i = 0; i < c; i++) if (p[i] == t) psh(ta, tn, base + i * 8, 6); }
-            else for (size_t i = 0; i < c; i++) if (p[i] >= q->il && p[i] <= q->ih) psh(ta, tn, base + i * 8, 6);
+            i64 t = q->il, lo = q->il, hi = q->ih;
+            if (ex) { BLK(c, int64_t, X1) } else { BLK(c, int64_t, X3) }
             break;
         }
         default: {
@@ -380,7 +402,7 @@ static int skp(u32 tag) {
         default: return 0;
     }
 }
-static void regs(int needw) {
+static void regs(int ndw) {
     rc = 0;
     u64 t = 0;
     vm_address_t a = 0;
@@ -395,7 +417,7 @@ static void regs(int needw) {
         a += s;
         if (in.is_submap) continue;
         if (!(in.protection & VM_PROT_READ)) continue;
-        if (needw && (!(in.protection & VM_PROT_WRITE) || (in.protection & VM_PROT_EXECUTE))) continue;
+        if (ndw && (!(in.protection & VM_PROT_WRITE) || (in.protection & VM_PROT_EXECUTE))) continue;
         if (skp(in.user_tag)) continue;
         if (in.pages_resident == 0 && in.pages_swapped_out == 0) continue;
         if (rc >= RMAX) break;
@@ -407,7 +429,7 @@ static void regs(int needw) {
     atomic_store(&tot, t);
     atomic_store(&rtot, rc);
 }
-static void flush(u64 *ta, u32 n, int srt, const xr *cx, int ncx) {
+static void flsh(u64 *ta, u32 n, int srt, const xr *cx, int ncx) {
     if (srt && n > 1) qsort(ta, n, 8, cmpu);
     for (u32 i = 0; i < n; i++) {
         u64 a = ta[i] >> 4;
@@ -418,8 +440,8 @@ static void flush(u64 *ta, u32 n, int srt, const xr *cx, int ncx) {
     }
 }
 static int run(const msq *q, int nq) {
-    int needw = 1, ovl = 0;
-    for (int i = 0; i < nq; i++) if (q[i].ty >= 8) { needw = 0; if (q[i].pl > ovl) ovl = q[i].pl; }
+    int ndw = 1, ovl = 0;
+    for (int i = 0; i < nq; i++) if (q[i].ty >= 8) { ndw = 0; if (q[i].pl > ovl) ovl = q[i].pl; }
     rl = malloc(sizeof(rgn) * RMAX);
     sbuf = mmap(NULL, CH + OV + 16384, PROT_READ | PROT_WRITE, MAP_ANON | MAP_PRIVATE, -1, 0);
     tk = mmap(NULL, sizeof(u64) * TCAP, PROT_READ | PROT_WRITE, MAP_ANON | MAP_PRIVATE, -1, 0);
@@ -434,7 +456,7 @@ static int run(const msq *q, int nq) {
     xadd((u64)tk, (u64)tk + sizeof(u64) * TCAP);
     xadd((u64)qs, (u64)qs + sizeof qs);
     xadd((u64)rl, (u64)rl + sizeof(rgn) * RMAX);
-    regs(needw);
+    regs(ndw);
     atomic_store(&dn, 0);
     xr cx[XMAX + 80];
     for (u32 r = 0; r < rc && !atomic_load(&stp); r++) {
@@ -446,17 +468,17 @@ static int run(const msq *q, int nq) {
             if (rd > rs - off) rd = rs - off;
             u64 ca = ra + off;
             int ncx = 0;
-            if (!mse_rd(ca, sbuf, (int)rd)) {
+            if (!mrd(ca, sbuf, (int)rd)) {
                 u64 ps = vm_page_size;
                 for (u64 p = 0; p < rd; p += ps) {
                     u64 l = rd - p < ps ? rd - p : ps;
-                    if (!mse_rd(ca + p, sbuf + p, (int)l) && ncx < 80) { cx[ncx].lo = ca + p; cx[ncx].hi = ca + p + l; ncx++; memset(sbuf + p, 0, l); }
+                    if (!mrd(ca + p, sbuf + p, (int)l) && ncx < 80) { cx[ncx].lo = ca + p; cx[ncx].hi = ca + p + l; ncx++; memset(sbuf + p, 0, l); }
                 }
             }
             for (int j = 0; j < nx && ncx < XMAX + 80; j++) if (xl[j].hi > ca && xl[j].lo < ca + rd) cx[ncx++] = xl[j];
             u32 tn = 0;
             for (int k = 0; k < nq; k++) kern(&q[k], sbuf, (size_t)n, (size_t)rd, ca, tk, &tn);
-            flush(tk, tn, nq > 1, cx, ncx);
+            flsh(tk, tn, nq > 1, cx, ncx);
             atomic_fetch_add(&dn, n);
         }
     }
@@ -465,21 +487,25 @@ static int run(const msq *q, int nq) {
     munmap(tk, sizeof(u64) * TCAP);
     return 0;
 }
-int mse_scn(const char *s, int ty, int nby) {
+#define NUMS 0x7eu
+#define AUTS ((1u << 1) | (1u << 2) | (1u << 5) | (1u << 6))
+int mscm(const char *s, uint32_t mk, int nby) {
     if (!s) return -1;
     if (atomic_exchange(&bsy, 1)) { sete("Busy"); return -3; }
     atomic_store(&stp, 0);
     err[0] = 0;
-    int types[4] = {0, 0, 0, 0}, nt = 0;
-    if (ty == 0) { types[0] = 1; types[1] = 2; types[2] = 5; types[3] = 6; nt = 4; }
-    else { types[0] = ty == 7 ? 2 : ty; nt = 1; }
-    if (ty < 0 || ty > 9) { sete("Bad type"); atomic_store(&bsy, 0); return -1; }
+    int typ[8] = {0}, nt = 0;
+    if (mk & (1u << 8)) mk = 1u << 8;
+    else if (mk & (1u << 9)) mk = 1u << 9;
+    else mk &= NUMS;
+    for (int i = 1; i <= 9; i++) if (mk & (1u << i)) typ[nt++] = i;
+    if (!nt) { sete("Pick a type"); atomic_store(&bsy, 0); return -1; }
     clr();
     memset(qs, 0, sizeof qs);
     int nq = 0;
     msq tmp;
     for (int i = 0; i < nt; i++) {
-        if (qry(&tmp, types[i], s, nby) == 0) qs[nq++] = tmp;
+        if (qry(&tmp, typ[i], s, nby) == 0) qs[nq++] = tmp;
     }
     if (!nq) {
         if (!err[0]) sete("Value does not fit any type");
@@ -487,13 +513,19 @@ int mse_scn(const char *s, int ty, int nby) {
         return -1;
     }
     err[0] = 0;
-    sty = ty == 7 ? 2 : ty;
+    sty = nt == 1 ? typ[0] : 0;
+    smk = mk;
     slen = qs[0].ty >= 8 ? qs[0].pl : 0;
     int r = run(qs, nq);
     if (r != 0) sty = -1;
     atomic_store(&bsy, 0);
     return r;
 }
+int mscn(const char *s, int ty, int nby) {
+    if (ty == 7) ty = 2;
+    return mscm(s, ty == 0 ? AUTS : ty > 0 && ty < 10 ? 1u << ty : 0, nby);
+}
+uint32_t mmsk(void) { return smk; }
 static int mch(const msq *q, const u8 *p) {
     switch (q->ty) {
         case 1: { float f; memcpy(&f, p, 4); if (!q->pl) { uint32_t b; memcpy(&b, p, 4); return b == (uint32_t)q->eb; } return f >= (float)q->lo && f <= (float)q->hi; }
@@ -508,7 +540,7 @@ static int mch(const msq *q, const u8 *p) {
     }
 }
 static int isz(const msq *q) { return q->ty >= 8 ? q->pl : q->sz; }
-int mse_ref(const char *s, int nby) {
+int mrfm(const char *s, uint32_t mk, int nby) {
     if (!s) return -1;
     if (atomic_exchange(&bsy, 1)) { sete("Busy"); return -3; }
     atomic_store(&stp, 0);
@@ -517,8 +549,9 @@ int mse_ref(const char *s, int nby) {
     msq q[10];
     memset(q, 0, sizeof q);
     int ok[10] = {0};
-    int ts[4] = {sty, 0, 0, 0}, nt = 1;
-    if (sty == 0) { ts[0] = 1; ts[1] = 2; ts[2] = 5; ts[3] = 6; nt = 4; }
+    int ts[10] = {0}, nt = 0;
+    mk = (mk & smk) ? (mk & smk) : smk;
+    for (int i = 1; i <= 9; i++) if (mk & (1u << i)) ts[nt++] = i;
     int any = 0;
     for (int i = 0; i < nt; i++) if (qry(&q[ts[i]], ts[i], s, nby) == 0) { ok[ts[i]] = 1; any = 1; }
     if (!any) {
@@ -546,7 +579,7 @@ int mse_ref(const char *s, int nby) {
             span = e - a0;
         }
         if (j == i) j = i + 1;
-        int got = span > 0 && mse_rd(a0, buf, (int)span);
+        int got = span > 0 && mrd(a0, buf, (int)span);
         for (u64 k = i; k < j; k++) {
             seg *sk = sg[k / SEGN];
             u64 ad = sk->a[k % SEGN];
@@ -557,7 +590,7 @@ int mse_ref(const char *s, int nby) {
             u8 tb[PMAX + 16];
             const u8 *p;
             if (got && ad >= a0 && ad - a0 + (u64)z <= span) p = buf + (ad - a0);
-            else if (z <= PMAX && mse_rd(ad, tb, z)) p = tb;
+            else if (z <= PMAX && mrd(ad, tb, z)) p = tb;
             else continue;
             if (mch(&q[t], p)) {
                 seg *d = sg[w / SEGN];
@@ -577,19 +610,22 @@ int mse_ref(const char *s, int nby) {
             w++;
         }
     }
+    pthread_rwlock_wrlock(&rwl);
     atomic_store(&rn, w);
     for (u64 k = (w + SEGN - 1) / SEGN; k < SEGM; k++) if (sg[k]) { munmap(sg[k], sizeof(seg)); sg[k] = NULL; }
+    pthread_rwlock_unlock(&rwl);
     if (sty >= 8) slen = q[sty].pl;
     atomic_store(&bsy, 0);
     return 0;
 }
-uint64_t mse_wal(const char *s) {
+int mref(const char *s, int nby) { return mrfm(s, smk, nby); }
+uint64_t mwal(const char *s) {
     if (!s) return 0;
     if (atomic_exchange(&bsy, 1)) { sete("Busy"); return 0; }
     atomic_store(&stp, 0);
     u8 enc[10][PMAX];
     int el[10];
-    for (int t = 1; t <= 9; t++) { el[t] = t == 7 ? -1 : mse_enc(t, s, enc[t], PMAX); }
+    for (int t = 1; t <= 9; t++) { el[t] = t == 7 ? -1 : menc(t, s, enc[t], PMAX); }
     u64 n = atomic_load(&rn), c = 0;
     atomic_store(&tot, n);
     atomic_store(&dn, 0);
@@ -598,10 +634,122 @@ uint64_t mse_wal(const char *s) {
     for (u64 i = 0; i < n && !atomic_load(&stp); i++) {
         seg *sx = sg[i / SEGN];
         int t = sx->t[i % SEGN];
-        if (t >= 1 && t <= 9 && el[t] > 0 && mse_wr(sx->a[i % SEGN], enc[t], el[t])) c++;
+        if (t >= 1 && t <= 9 && el[t] > 0 && mwr(sx->a[i % SEGN], enc[t], el[t])) c++;
         if ((i & 1023) == 0) atomic_store(&dn, i);
     }
     err[0] = 0;
     atomic_store(&bsy, 0);
     return c;
+}
+#define WMX 1500000u
+typedef struct {
+    u64 at;
+    double v, p;
+    uint16_t hit, mis, uns;
+    u8 set, pd;
+} wrw;
+static wrw *wr;
+static u32 wn, wh, wt;
+uint32_t mwct(void) { return wn; }
+uint32_t mwh(void) { return wh; }
+void mwfr(void) {
+    if (wr) munmap(wr, sizeof(wrw) * WMX);
+    wr = NULL;
+    wn = wh = wt = 0;
+}
+int mwbg(double base) {
+    mwfr();
+    if (atomic_exchange(&bsy, 1)) return -3;
+    u64 n = atomic_load(&rn);
+    int r = 0;
+    if (n > WMX) r = -1;
+    else {
+        void *p = mmap(NULL, sizeof(wrw) * WMX, PROT_READ | PROT_WRITE, MAP_ANON | MAP_PRIVATE, -1, 0);
+        if (p == MAP_FAILED) r = -2;
+        else {
+            wr = p;
+            for (u64 i = 0; i < n; i++) {
+                seg *x = sg[i / SEGN];
+                wr[i].at = (x->a[i % SEGN] << 4) | x->t[i % SEGN];
+                wr[i].v = base;
+            }
+            wn = (u32)n;
+            r = (int)n;
+        }
+    }
+    atomic_store(&bsy, 0);
+    return r;
+}
+static double dcd(int t, const u8 *p) {
+    switch (t) {
+        case 1: { float f; memcpy(&f, p, 4); return f; }
+        case 2: { double f; memcpy(&f, p, 8); return f; }
+        case 3: { int8_t v; memcpy(&v, p, 1); return v; }
+        case 4: { int16_t v; memcpy(&v, p, 2); return v; }
+        case 5: { int32_t v; memcpy(&v, p, 4); return v; }
+        case 6: { int64_t v; memcpy(&v, p, 8); return (double)v; }
+        default: return NAN;
+    }
+}
+static int near(double a, double b, int t) {
+    double e = t <= 2 ? 1e-3 + fabs(b) * 1e-6 : 0.25;
+    return fabs(a - b) <= e;
+}
+int mwtk(const double *ds, int nd, wev *ev, int max) {
+    if (!wr) return 0;
+    u32 w = 0, h = 0, mh = 0;
+    int ne = 0;
+    u8 buf[WIN + 16];
+    for (u32 i = 0; i < wn;) {
+        u64 a0 = wr[i].at >> 4, span = 0;
+        u32 j = i;
+        for (; j < wn; j++) {
+            u64 e = (wr[j].at >> 4) + (u64)msz((int)(wr[j].at & 15));
+            if ((wr[j].at >> 4) < a0 || e - a0 > WIN) break;
+            if (e - a0 > span) span = e - a0;
+        }
+        if (j == i) j = i + 1;
+        int got = span > 0 && mrd(a0, buf, (int)span);
+        for (u32 k = i; k < j; k++) {
+            wrw r = wr[k];
+            int t = (int)(r.at & 15), z = msz(t);
+            u8 tb[8];
+            const u8 *p;
+            if (got) p = buf + ((r.at >> 4) - a0);
+            else if (z > 0 && mrd(r.at >> 4, tb, z)) p = tb;
+            else continue;
+            double nv = dcd(t, p);
+            if (!isfinite(nv)) { if (!r.hit) continue; nv = r.v; }
+            if (!r.set) { r.set = 1; if (near(nv, r.v, t)) r.v = nv; }
+            if (nv == r.v) { r.pd = 0; r.uns = 0; }
+            else if (!r.pd || nv != r.p) {
+                r.pd = 1; r.p = nv;
+                if (++r.uns > 40 && !r.hit) continue;
+            } else {
+                double d = nv - r.v;
+                int ok = nd == 0;
+                for (int x = 0; x < nd && !ok; x++) ok = near(d, ds[x], t);
+                if (ok) { if (r.hit < 60000) r.hit++; } else if (r.mis < 60000) r.mis++;
+                if ((ok || r.hit) && ne < max) { ev[ne].a = r.at >> 4; ev[ne].o = r.v; ev[ne].n = nv; ev[ne].ty = (u32)t; ev[ne].ok = (u32)ok; ev[ne].hit = r.hit; ev[ne].mis = r.mis; ne++; }
+                r.v = nv; r.pd = 0; r.uns = 0;
+                if (!r.hit && r.mis > 4) continue;
+            }
+            if (wt >= 2 && !r.hit) continue;
+            if (r.hit) { h++; if (r.hit > mh) mh = r.hit; }
+            wr[w++] = r;
+        }
+        i = j;
+    }
+    wn = w; wh = h; wt = mh;
+    return ne;
+}
+int mwls(wev *o, int max) {
+    int k = 0;
+    for (u32 q = wt; q > 0 && k < max; q--) {
+        for (u32 i = 0; i < wn && k < max; i++) if (wr[i].hit == q) {
+            o[k].a = wr[i].at >> 4; o[k].o = o[k].n = wr[i].v; o[k].ty = (u32)(wr[i].at & 15); o[k].ok = 1; o[k].hit = wr[i].hit; o[k].mis = wr[i].mis; k++;
+        }
+        if (wt - q > 8) break;
+    }
+    return k;
 }

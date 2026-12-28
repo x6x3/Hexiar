@@ -100,7 +100,7 @@ enum NtSk {
             e.tm["connectMs"] = ms
             e.tm["nonBlocking"] = pend
             if rc != 0 && !pend {
-                e.error = String(cString: strerror(er))
+                e.err = String(cString: strerror(er))
                 e.ecod = Int(er)
                 e.ecat = NtU.ecat(NSError(domain: NSPOSIXErrorDomain, code: Int(er)))
             }
@@ -123,17 +123,17 @@ enum NtSk {
     }
     static func pkt() -> [[String: Any]] {
         var o = [[String: Any]]()
-        for i in 0..<Int(trk_cnt()) {
+        for i in 0..<Int(kcnt()) {
             var fd: Int32 = 0, pt: UInt32 = 0, ns: UInt32 = 0
             var ip = [CChar](repeating: 0, count: 48)
             var v = [UInt64](repeating: 0, count: 6)
-            guard trk_get(Int32(i), &fd, &ip, &pt, &v, &ns) != 0 else { continue }
+            guard kget(Int32(i), &fd, &ip, &pt, &v, &ns) != 0 else { continue }
             var sm = [[String: Any]]()
             for j in 0..<16 {
                 var t: UInt64 = 0
                 var ln: UInt32 = 0, dr: UInt32 = 0, n: UInt32 = 0
                 var b = [UInt8](repeating: 0, count: 40)
-                if trk_smp(Int32(i), UInt32(j), &t, &ln, &dr, &b, &n) != 0 {
+                if ksmp(Int32(i), UInt32(j), &t, &ln, &dr, &b, &n) != 0 {
                     sm.append(["t": TrIn.sh.tm(t), "dir": dr == 0 ? "send" : "recv", "length": ln, "hex": b.prefix(Int(n)).map { String(format: "%02x", $0) }.joined()])
                 }
             }

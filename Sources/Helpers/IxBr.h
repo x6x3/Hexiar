@@ -130,7 +130,7 @@ static inline const void * _Nullable ixcl(NSString * _Nonnull full) {
     }
     return NULL;
 }
-typedef struct { uint64_t k; uint64_t m; uint32_t pc; uint32_t h; char nm[28]; } ixmc_t;
+typedef struct { uint64_t k; uint64_t m; uint32_t pc; uint32_t h; char nm[28]; } ixty;
 static inline uint32_t ixh(const char *a, const char *b, uint32_t pc) {
     uint32_t h = 2166136261u ^ pc;
     for (const char *c = a; c && *c; c++) h = (h ^ (uint8_t)*c) * 16777619u;
@@ -140,11 +140,11 @@ static inline uint32_t ixh(const char *a, const char *b, uint32_t pc) {
 }
 static inline const void * _Nullable ixfm(const void * _Nullable k, const char * _Nonnull nm, uint32_t pc, const char * _Nullable p0);
 static inline const void * _Nullable ixfc(const void * _Nullable k, const char * _Nonnull nm, uint32_t pc, const char * _Nullable p0) {
-    static ixmc_t tb[256];
+    static ixty tb[256];
     static pthread_mutex_t mu = PTHREAD_MUTEX_INITIALIZER;
     if (!k || strlen(nm) >= 28) return ixfm(k, nm, pc, p0);
     uint32_t h = ixh(nm, p0, pc) ^ (uint32_t)(((uintptr_t)k >> 4) * 0x9E3779B1u);
-    ixmc_t *e = &tb[h & 255];
+    ixty *e = &tb[h & 255];
     pthread_mutex_lock(&mu);
     if (e->h == h && e->k == (uint64_t)(uintptr_t)k && e->pc == pc && !strcmp(e->nm, nm)) {
         uint64_t r = e->m;
@@ -185,7 +185,7 @@ static inline void * _Nullable ixiv(void * _Nullable o, const void * _Nullable k
     if (!m) return NULL;
     void *exc = NULL;
     int fl = 0;
-    void *r = sgd_inv((void *(*)(const void *, void *, void **, void **))ix.rin, m, o, a, &exc, &fl);
+    void *r = ginv((void *(*)(const void *, void *, void **, void **))ix.rin, m, o, a, &exc, &fl);
     return (exc || fl) ? NULL : r;
 }
 static inline void * _Nullable ixio(void * _Nullable o, const char * _Nonnull nm, uint32_t pc, const char * _Nullable p0, void * _Nullable * _Nullable a) {
@@ -492,7 +492,7 @@ static inline NSDictionary * _Nonnull ixcd(const void * _Nonnull k, uintptr_t b)
     d[@"np"] = @(ps.count);
     return d;
 }
-static inline NSArray * _Nonnull ixsg(const void * _Nonnull k, NSSet * _Nonnull known) {
+static inline NSArray * _Nonnull ixsg(const void * _Nonnull k, NSSet * _Nonnull knw) {
     NSMutableArray *o = [NSMutableArray array];
     if (!ix.fsg) return o;
     void *it = NULL;
@@ -547,6 +547,34 @@ static inline NSArray * _Nonnull ixfi(const void * _Nonnull k, int mx) {
         [o addObject:@((unsigned long long)(uintptr_t)p)];
     }
     return o;
+}
+static inline NSDictionary * _Nullable ixow(uint64_t a) {
+    if (!ixld() || a < 0x100000000ull) return nil;
+    uint64_t o = a & ~7ull;
+    for (int i = 0; i < 2048; i++, o -= 8) {
+        const void *k = ixok((const void *)(uintptr_t)o);
+        if (!k) continue;
+        uint64_t of = a - o;
+        NSString *cn = ixcn(k) ?: @"?";
+        NSMutableDictionary *d = [@{@"class": cn, @"object": @(o), @"offset": @(of), @"klass": @((uint64_t)(uintptr_t)k)} mutableCopy];
+        const void *c = k;
+        for (int dp = 0; c && dp < 24; dp++) {
+            void *it = NULL;
+            const void *f;
+            int n = 0;
+            while (n++ < 4096 && (f = i2.cfld(c, &it))) {
+                if ((i2.ffl ? i2.ffl(f) : 0) & 0x50) continue;
+                if (i2.fof(f) != of) continue;
+                d[@"field"] = @(i2.fnm(f));
+                d[@"fieldType"] = i2tn(i2.fty ? i2.fty(f) : NULL) ?: @"";
+                return d;
+            }
+            c = i2.cpar(c);
+        }
+        int64_t z = ix.cis ? (int64_t)ix.cis(k) : 0;
+        if ([cn hasSuffix:@"]"] || (int64_t)of < z) return d;
+    }
+    return nil;
 }
 static inline NSDictionary * _Nonnull ixsn(void * _Nonnull o) {
     NSMutableDictionary *d = [NSMutableDictionary dictionary];

@@ -18,8 +18,8 @@ enum IlSn {
         var o: [String: Any] = ["type": "il2cppDeep", "time": Ut.iso(Date())]
         guard ixld(), i2dm() != nil else { o["ready"] = false; return o }
         let th = i2at()
-        sgd_on()
-        defer { sgd_off(); i2dt(th) }
+        gon()
+        defer { goff(); i2dt(th) }
         let bs = i2bs()
         ixg().pointee.xt = Cfg.sh.dXt ? 1 : 0
         IlPf.sh.rst()
@@ -33,11 +33,11 @@ enum IlSn {
         let ts = tgs()
         var tk = [(String, UnsafeRawPointer)]()
         for t in ts { if let e = IlCx.sh.ent(t) { tk.append((t, e.k)) } }
-        var fullC = [[String: Any]]()
-        IlPf.sh.tm("targets") { for (_, k) in tk { if let d = Ut.gd([AnyHashable: Any](), { ixcd(k, bs) }) as? [String: Any], !d.isEmpty { fullC.append(d) } } }
+        var fcl = [[String: Any]]()
+        IlPf.sh.tm("targets") { for (_, k) in tk { if let d = Ut.gd([AnyHashable: Any](), { ixcd(k, bs) }) as? [String: Any], !d.isEmpty { fcl.append(d) } } }
         o["targets"] = ts
         o["targetsFound"] = tk.map { $0.0 }
-        o["targetClasses"] = fullC
+        o["targetClasses"] = fcl
         let ks = Set<AnyHashable>()
         var sng = [[String: Any]]()
         let en = tk.map { $0.1 }

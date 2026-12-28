@@ -213,7 +213,7 @@ enum NtU {
     static func agg(_ l: [NEnt]) -> [String: Any] {
         var o = [String: Any]()
         var ec = [String: [String: Any]]()
-        for e in l where e.error != nil || (e.code ?? 0) >= 400 {
+        for e in l where e.err != nil || (e.code ?? 0) >= 400 {
             let k = e.ecat ?? ((e.code ?? 0) >= 500 ? "http-5xx" : "http-4xx")
             var v = ec[k] ?? ["category": k, "count": 0, "ids": [Int](), "hosts": [String]()]
             v["count"] = ((v["count"] as? Int) ?? 0) + 1

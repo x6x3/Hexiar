@@ -23,7 +23,6 @@ final class FxOv: UIView {
         guard Flex.sh.on, let t = touches.first else { return }
         let p = t.location(in: self)
         Flex.sh.pick(convert(p, to: nil))
-        Hpt.tap()
         if Flex.sh.sel != nil { opk?() }
     }
     override func layoutSubviews() {
@@ -69,11 +68,40 @@ final class FxOv: UIView {
         }
     }
 }
+enum FxDm {
+    static func make(_ v: UIView) -> UIViewController {
+        func kv(_ l: [FRow]) -> [String: String] { Dictionary(l.map { ($0.t, $0.s) }, uniquingKeysWith: { a, _ in a }) }
+        var n = 0
+        let sel: [String: Any] = [
+            "info": kv(Flex.sh.info(v)), "properties": kv(Flex.sh.prp(v)), "ivars": kv(Flex.sh.ivr(v)),
+            "parents": sequence(first: v, next: { $0.superview }).dropFirst().map { NSStringFromClass(type(of: $0)) },
+            "tree": VwDm.desc(v, dep: 0, cnt: &n)
+        ]
+        let d = JSONSerialization.isValidJSONObject(sel) ? (try? JSONSerialization.data(withJSONObject: sel, options: [.prettyPrinted, .sortedKeys])) : nil
+        let top = d.flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
+        let vc = DpVC(ttl: "Element") {
+            let (all, tmp) = CpSt.run()
+            if let t = tmp { try? FileManager.default.removeItem(at: t) }
+            let s = "{\n\"selected\": " + top + ",\n\"screen\": " + all + "\n}"
+            return (s, FlMg.sh.save(pfx: "element", cont: s, ext: "json"))
+        }
+        vc.hint = "Dumping element"
+        vc.ins = { [weak v, weak vc] in
+            guard let v = v else { return }
+            Flex.sh.sel = v
+            vc?.navigationController?.pushViewController(FxVC(), animated: true)
+        }
+        return vc
+    }
+}
 private final class FNCl: GCel {
     func conf(_ n: FNod, sel: Bool) {
         let v = n.v
-        bLbl.text = String(repeating: " ", count: min(n.dep, 12) * 2) + (n.kid ? (n.open ? "v" : ">") : "·")
-        bLbl.textColor = Thm.sec
+        let at = NSMutableAttributedString(string: String(repeating: " ", count: min(n.dep, 12) * 2))
+        let im = NSTextAttachment()
+        im.image = sym(n.kid ? (n.open ? "chevron.down" : "chevron.right") : "circle.fill", n.kid ? 10 : 4, .bold)?.withTintColor(Thm.sec)
+        at.append(NSAttributedString(attachment: im))
+        bLbl.attributedText = at
         tLbl.text = NSStringFromClass(type(of: v))
         sLbl.text = "\(Ut.rect(v.frame))" + (v.isHidden ? "  hidden" : "")
         tLbl.textColor = v.isHidden ? Thm.ter : Thm.txt
@@ -102,8 +130,10 @@ final class FxVC: Sub, UITableViewDataSource, UITableViewDelegate {
         ])
         navigationItem.rightBarButtonItems = [
             UIBarButtonItem(image: sym("arrow.clockwise"), style: .plain, target: self, action: #selector(rld)),
-            UIBarButtonItem(image: sym("xmark.circle"), style: .plain, target: self, action: #selector(clr))
+            UIBarButtonItem(image: sym("xmark"), style: .plain, target: self, action: #selector(clr))
         ]
+        navigationItem.rightBarButtonItems?.first?.accessibilityLabel = "Reload"
+        navigationItem.rightBarButtonItems?.last?.accessibilityLabel = "Clear selection"
         if let s = Flex.sh.sel { Flex.sh.rvl(s) }
         rld()
     }
@@ -125,8 +155,13 @@ final class FxVC: Sub, UITableViewDataSource, UITableViewDelegate {
         guard let c = t.dequeueReusableCell(withIdentifier: "c", for: ip) as? FNCl else { return UITableViewCell() }
         let n = nds[ip.row]
         c.conf(n, sel: n.v === Flex.sh.sel)
-        c.accessoryType = .detailButton
-        c.tintColor = Thm.sec
+        let ib = UIButton(type: .system)
+        ib.setImage(sym("slider.horizontal.3", 15), for: .normal)
+        ib.tintColor = Thm.sec
+        ib.frame = CGRect(x: 0, y: 0, width: 44, height: 44)
+        ib.accessibilityLabel = "Details"
+        ib.addAction(UIAction { [weak self] _ in self?.dtl(ip.row) }, for: .touchUpInside)
+        c.accessoryView = ib
         return c
     }
     func tableView(_ t: UITableView, didSelectRowAt ip: IndexPath) {
@@ -142,16 +177,17 @@ final class FxVC: Sub, UITableViewDataSource, UITableViewDelegate {
         nds = Flex.sh.nod()
         t.reloadData()
     }
-    func tableView(_ t: UITableView, accessoryButtonTappedForRowWith ip: IndexPath) {
+    private func dtl(_ i: Int) {
+        guard i < nds.count else { return }
         Hpt.tap()
-        let v = nds[ip.row].v
+        let v = nds[i].v
         Flex.sh.sel = v
         navigationController?.pushViewController(FxDt(v), animated: true)
     }
 }
 final class FxDt: Sub, UITableViewDataSource, UITableViewDelegate {
     private var obj: UIView
-    private let seg = UISegmentedControl(items: ["Info", "Props", "Ivars", "Meth"])
+    private let seg = UISegmentedControl(items: ["Info", "Properties", "Ivars", "Methods"])
     private let tbl = UITableView(frame: .zero, style: .plain)
     private var rows: [FRow] = []
     private var all: [[FRow]] = [[], [], [], []]
@@ -189,6 +225,8 @@ final class FxDt: Sub, UITableViewDataSource, UITableViewDelegate {
             UIBarButtonItem(image: sym("arrow.up.left"), style: .plain, target: self, action: #selector(up)),
             UIBarButtonItem(image: sym("arrow.clockwise"), style: .plain, target: self, action: #selector(rfr))
         ]
+        navigationItem.rightBarButtonItems?.first?.accessibilityLabel = "Parent view"
+        navigationItem.rightBarButtonItems?.last?.accessibilityLabel = "Reload"
         rfr()
     }
     @objc private func rfr() {
@@ -219,8 +257,6 @@ final class FxDt: Sub, UITableViewDataSource, UITableViewDelegate {
         c.sLbl.text = r.s
         c.sLbl.numberOfLines = 3
         c.tLbl.textColor = r.key != nil ? Thm.txt : Thm.sec
-        c.accessoryType = r.key != nil ? .disclosureIndicator : .none
-        c.tintColor = Thm.ter
         return c
     }
     func tableView(_ t: UITableView, didSelectRowAt ip: IndexPath) {

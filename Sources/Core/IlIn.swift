@@ -127,8 +127,8 @@ enum IlIn {
             return o
         }
         let th = i2at()
-        sgd_on()
-        defer { sgd_off(); i2dt(th) }
+        gon()
+        defer { goff(); i2dt(th) }
         let bs = i2bs()
         ixg().pointee.xt = Cfg.sh.dXt ? 1 : 0
         if let sl = o["slide"] as? String, let sv = UInt(sl.dropFirst(2), radix: 16) { o["vmBase"] = Ut.hex(UInt(bs) &- sv) }

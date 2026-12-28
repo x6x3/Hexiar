@@ -55,7 +55,7 @@ enum IlGn {
         if let d = Ut.gd([AnyHashable: Any](), { ixcs(e.k, i2bs()) }) as? [String: Any], !d.isEmpty {
             for f in d["fl"] as? [[Any]] ?? [] {
                 guard f.count == 5, let of = f[0] as? Int, let nm = f[1] as? String, let tt = f[3] as? Int, let fg = f[4] as? Int, fg & 0x50 == 0, [2, 8, 9, 10, 12, 13, 0x12, 0x1c, 0x1d, 0x15].contains(tt) else { continue }
-                var nn = lm["+\(of) \(nm)"] ?? (IlDo.ascii(nm) ? nm : "o" + String(of, radix: 16))
+                var nn = lm["+\(of) \(nm)"] ?? (IlDo.asc(nm) ? nm : "o" + String(of, radix: 16))
                 nn = san(nn)
                 if seen.contains(nn) { nn += "_" + String(of, radix: 16) }
                 seen.insert(nn)

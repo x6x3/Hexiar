@@ -21,8 +21,8 @@ enum Thm {
     }
 }
 enum Hpt {
-    static func tap(_ style: UIImpactFeedbackGenerator.FeedbackStyle = .light) {
-        UIImpactFeedbackGenerator(style: style).impactOccurred()
+    static func tap(_ st: UIImpactFeedbackGenerator.FeedbackStyle = .light) {
+        UIImpactFeedbackGenerator(style: st).impactOccurred()
     }
     static func suc() { UINotificationFeedbackGenerator().notificationOccurred(.success) }
 }
@@ -60,11 +60,11 @@ final class Scl: UIScrollView {
     override func touchesShouldCancel(in v: UIView) -> Bool { true }
 }
 final class Gls: UIView {
-    enum Material { case ult, thin, reg }
+    enum Mat { case ult, thin, reg }
     let efx: UIVisualEffectView
     var rad: CGFloat { didSet { setNeedsLayout() } }
     var cv: UIView { efx.contentView }
-    init(mat: Material = .thin, rad: CGFloat = 20) {
+    init(mat: Mat = .thin, rad: CGFloat = 20) {
         self.rad = rad
         var fx: UIVisualEffect
         if #available(iOS 26.0, *) {
@@ -83,8 +83,6 @@ final class Gls: UIView {
         layer.shadowOffset = CGSize(width: 0, height: 6)
         efx.clipsToBounds = true
         efx.layer.cornerCurve = .continuous
-        efx.layer.borderWidth = 0.5
-        efx.layer.borderColor = UIColor(white: 1, alpha: 0.14).cgColor
         efx.translatesAutoresizingMaskIntoConstraints = false
         addSubview(efx)
         NSLayoutConstraint.activate([
@@ -102,26 +100,32 @@ final class Gls: UIView {
         layer.shadowPath = UIBezierPath(roundedRect: bounds, cornerRadius: rad).cgPath
     }
 }
+func gcf(_ on: Bool = false, _ tint: UIColor = .white) -> UIButton.Configuration {
+    var c: UIButton.Configuration
+    if #available(iOS 26.0, *) { c = on ? .prominentGlass() : .glass() } else { c = on ? .filled() : .gray() }
+    c.cornerStyle = .capsule
+    c.baseForegroundColor = on ? (tint == .white ? .black : .white) : Thm.txt
+    if on { c.baseBackgroundColor = tint }
+    return c
+}
+func gfn(_ n: CGFloat, _ w: UIFont.Weight = .semibold, mono: Bool = false) -> UIConfigurationTextAttributesTransformer {
+    UIConfigurationTextAttributesTransformer { var a = $0; a.font = mono ? .monospacedSystemFont(ofSize: n, weight: w) : .systemFont(ofSize: n, weight: w); return a }
+}
 final class PBtn: UIButton {
-    enum Kind { case play, pause, stop }
+    enum Kind { case play, halt }
     var kind: Kind = .play { didSet { upd() } }
     init() {
-        super.init(frame: CGRect(x: 0, y: 0, width: 40, height: 40))
-        layer.cornerRadius = 20
-        layer.cornerCurve = .continuous
-        backgroundColor = Thm.fill
-        tintColor = Thm.txt
-        widthAnchor.constraint(equalToConstant: 40).isActive = true
+        super.init(frame: CGRect(x: 0, y: 0, width: 44, height: 40))
+        configuration = gcf()
+        widthAnchor.constraint(equalToConstant: 44).isActive = true
         heightAnchor.constraint(equalToConstant: 40).isActive = true
         isPointerInteractionEnabled = true
         upd()
     }
     required init?(coder: NSCoder) { fatalError() }
     private func upd() {
-        let n = kind == .play ? "play.fill" : kind == .pause ? "pause.fill" : "stop.fill"
-        setImage(sym(n, 15, .bold), for: .normal)
-        tintColor = kind == .play ? Thm.grn : kind == .stop ? Thm.red : Thm.txt
-        accessibilityLabel = kind == .play ? "Start" : kind == .pause ? "Pause" : "Stop"
+        configuration?.image = sym(kind == .play ? "play.fill" : "pause.fill", 15, .bold)
+        accessibilityLabel = kind == .play ? "Start recording" : "Stop and save"
     }
 }
 final class GCrd: UIControl {
@@ -129,9 +133,8 @@ final class GCrd: UIControl {
     let tLbl = UILabel()
     let sLbl = UILabel()
     let acc = UIStackView()
-    let chv = UIImageView(image: UIImage(systemName: "chevron.right", withConfiguration: UIImage.SymbolConfiguration(pointSize: 11, weight: .semibold)))
     var otp: (() -> Void)?
-    init(icon: String, ttl: String, sub: String, chev: Bool = true) {
+    init(icon: String, ttl: String, sub: String) {
         super.init(frame: .zero)
         ico.image = UIImage(systemName: icon, withConfiguration: UIImage.SymbolConfiguration(pointSize: 18, weight: .medium))
         ico.tintColor = Thm.txt
@@ -142,36 +145,20 @@ final class GCrd: UIControl {
         sLbl.text = sub
         sLbl.font = .systemFont(ofSize: 13)
         sLbl.textColor = Thm.sec
-        chv.tintColor = Thm.ter
-        chv.isHidden = !chev
-        chv.setContentHuggingPriority(.required, for: .horizontal)
         acc.axis = .horizontal
         let txts = UIStackView(arrangedSubviews: [tLbl, sLbl])
         txts.axis = .vertical; txts.spacing = 1
-        let row = UIStackView(arrangedSubviews: [ico, txts, acc, chv])
+        let row = UIStackView(arrangedSubviews: [ico, txts, acc])
         row.axis = .horizontal; row.spacing = 12; row.alignment = .center
         row.translatesAutoresizingMaskIntoConstraints = false
         addSubview(row)
         ico.widthAnchor.constraint(equalToConstant: 24).isActive = true
-        let sep = UIView()
-        sep.backgroundColor = Thm.sep
-        sep.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(sep)
         NSLayoutConstraint.activate([
-            heightAnchor.constraint(equalToConstant: 56),
+            heightAnchor.constraint(equalToConstant: 50),
             row.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 16),
             row.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -16),
-            row.centerYAnchor.constraint(equalTo: centerYAnchor),
-            sep.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 52),
-            sep.trailingAnchor.constraint(equalTo: trailingAnchor),
-            sep.bottomAnchor.constraint(equalTo: bottomAnchor),
-            sep.heightAnchor.constraint(equalToConstant: 0.5)
+            row.centerYAnchor.constraint(equalTo: centerYAnchor)
         ])
-        row.isUserInteractionEnabled = false
-        txts.isUserInteractionEnabled = false
-        ico.isUserInteractionEnabled = false
-        chv.isUserInteractionEnabled = false
-        acc.isUserInteractionEnabled = true
         addTarget(self, action: #selector(dwn), for: [.touchDown, .touchDragEnter])
         addTarget(self, action: #selector(up), for: [.touchUpInside, .touchUpOutside, .touchCancel, .touchDragExit])
         addTarget(self, action: #selector(tpd), for: .touchUpInside)
@@ -223,7 +210,7 @@ class GCel: UITableViewCell {
 }
 final class OvWn: UIWindow {
     override var isHidden: Bool {
-        didSet { if isHidden && !oldValue { MsEn.sh.ufrzAll() } }
+        didSet { if isHidden && !oldValue { MsEn.sh.ufza() } }
     }
     override func hitTest(_ pt: CGPoint, with event: UIEvent?) -> UIView? {
         let v = super.hitTest(pt, with: event)
@@ -419,15 +406,65 @@ final class Nv: UINavigationController, UINavigationControllerDelegate {
         }
     }
 }
+final class PgB: UIControl {
+    private let g = Gls(mat: .reg, rad: 18)
+    private let l = UILabel()
+    private let n = UILabel()
+    private let ic = UIImageView()
+    private let bar = UIProgressView(progressViewStyle: .bar)
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        g.isUserInteractionEnabled = false
+        l.textColor = Thm.txt; l.font = .systemFont(ofSize: 14, weight: .semibold)
+        l.adjustsFontSizeToFitWidth = true; l.minimumScaleFactor = 0.8
+        n.textColor = Thm.sec; n.font = .monospacedDigitSystemFont(ofSize: 13, weight: .medium)
+        n.setContentHuggingPriority(.required, for: .horizontal)
+        n.setContentCompressionResistancePriority(.required, for: .horizontal)
+        ic.setContentHuggingPriority(.required, for: .horizontal)
+        ic.setContentCompressionResistancePriority(.required, for: .horizontal)
+        bar.trackTintColor = Thm.fill
+        bar.progressTintColor = .white
+        let r = UIStackView(arrangedSubviews: [ic, l, n])
+        r.spacing = 8; r.alignment = .center
+        let c = UIStackView(arrangedSubviews: [r, bar])
+        c.axis = .vertical; c.spacing = 8
+        for (v, p) in [(g as UIView, self as UIView), (c, g.cv)] {
+            v.translatesAutoresizingMaskIntoConstraints = false
+            p.addSubview(v)
+            let m: CGFloat = v === c ? 14 : 0
+            NSLayoutConstraint.activate([
+                v.leadingAnchor.constraint(equalTo: p.leadingAnchor, constant: m), v.trailingAnchor.constraint(equalTo: p.trailingAnchor, constant: -m),
+                v.topAnchor.constraint(equalTo: p.topAnchor, constant: m * 0.85), v.bottomAnchor.constraint(equalTo: p.bottomAnchor, constant: -m * 0.85)
+            ])
+        }
+    }
+    required init?(coder: NSCoder) { fatalError() }
+    func run(_ s: String, _ f: Double) {
+        l.text = s; n.text = "\(Int(f * 100))%"; n.isHidden = false
+        ic.isHidden = true; bar.isHidden = false
+        bar.setProgress(Float(f), animated: f > 0.03)
+    }
+    func fin(_ s: String, _ ok: Bool) {
+        l.text = s; n.isHidden = true; bar.isHidden = true
+        ic.isHidden = false
+        ic.image = sym(ok ? "checkmark" : "exclamationmark.triangle.fill", 14, .bold)
+        ic.tintColor = ok ? Thm.grn : Thm.red
+    }
+}
 final class OvRt: UIViewController {
-    private let bs: CGFloat = 36
-    private let btn = Gls(mat: .ult, rad: 10)
+    private let bs: CGFloat = 44
+    private let btn = Gls(mat: .ult, rad: 13)
     private let lgo = Lgo()
     private let pnl = Gls(mat: .reg, rad: 22)
     private let pan0 = Panl()
     private lazy var nav = Nv(rootViewController: pan0)
     private let grb = UIView()
-    private let rsz = UIView()
+    private let rsz = UIImageView(image: OvRt.grip())
+    private let ftr = UIView()
+    private var bnr: Gls?
+    private var pgb: PgB?
+    private var pgn = 0
+    private var ftrH: NSLayoutConstraint!
     private let flx = FxOv()
     private(set) var iop = false
     private var col = false
@@ -451,13 +488,10 @@ final class OvRt: UIViewController {
         flx.frame = view.bounds
         flx.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         flx.isHidden = true
-        flx.opk = { [weak self] in
-            guard let v = Flex.sh.sel else { return }
-            self?.show(FxDt(v))
-        }
+        flx.opk = { [weak self] in self?.got() }
         view.addSubview(flx)
         btn.frame = CGRect(x: 0, y: 0, width: bs, height: bs)
-        lgo.frame = CGRect(x: 7, y: 7, width: bs - 14, height: bs - 14)
+        lgo.frame = CGRect(x: 10, y: 10, width: bs - 20, height: bs - 20)
         btn.cv.addSubview(lgo)
         view.addSubview(btn)
         ptr(btn)
@@ -473,9 +507,17 @@ final class OvRt: UIViewController {
         addChild(nav)
         pnl.cv.addSubview(nav.view)
         nav.view.translatesAutoresizingMaskIntoConstraints = false
+        ftr.translatesAutoresizingMaskIntoConstraints = false
+        ftr.clipsToBounds = true
+        pnl.cv.addSubview(ftr)
+        ftrH = ftr.heightAnchor.constraint(equalToConstant: 48)
         NSLayoutConstraint.activate([
+            ftr.leadingAnchor.constraint(equalTo: pnl.cv.leadingAnchor),
+            ftr.trailingAnchor.constraint(equalTo: pnl.cv.trailingAnchor),
+            ftr.bottomAnchor.constraint(equalTo: pnl.cv.bottomAnchor),
+            ftrH,
             nav.view.topAnchor.constraint(equalTo: pnl.cv.topAnchor),
-            nav.view.bottomAnchor.constraint(equalTo: pnl.cv.bottomAnchor),
+            nav.view.bottomAnchor.constraint(equalTo: ftr.topAnchor),
             nav.view.leadingAnchor.constraint(equalTo: pnl.cv.leadingAnchor),
             nav.view.trailingAnchor.constraint(equalTo: pnl.cv.trailingAnchor)
         ])
@@ -501,31 +543,31 @@ final class OvRt: UIViewController {
         grb.addGestureRecognizer(UIPanGestureRecognizer(target: self, action: #selector(swp(_:))))
         grb.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(gtap)))
         nav.navigationBar.addGestureRecognizer(UIPanGestureRecognizer(target: self, action: #selector(swp(_:))))
-        rsz.translatesAutoresizingMaskIntoConstraints = false
-        pnl.cv.addSubview(rsz)
-        let ln1 = UIView(); ln1.backgroundColor = UIColor(white: 1, alpha: 0.3)
-        let ln2 = UIView(); ln2.backgroundColor = UIColor(white: 1, alpha: 0.3)
-        ln1.translatesAutoresizingMaskIntoConstraints = false
-        ln2.translatesAutoresizingMaskIntoConstraints = false
-        ln1.isUserInteractionEnabled = false
-        ln2.isUserInteractionEnabled = false
-        rsz.addSubview(ln1); rsz.addSubview(ln2)
+        var mc = gcf()
+        mc.image = sym("minus", 16, .bold)
+        let minB = UIButton(configuration: mc)
+        minB.addAction(UIAction { [weak self] _ in Hpt.tap(); self?.cls() }, for: .touchUpInside)
+        minB.accessibilityLabel = "Minimize"
+        ptr(minB)
+        rsz.tintColor = Thm.sec
+        rsz.contentMode = .center
+        rsz.isUserInteractionEnabled = true
+        rsz.isAccessibilityElement = true
+        rsz.accessibilityLabel = "Resize"
+        for v in [minB, rsz] as [UIView] {
+            v.translatesAutoresizingMaskIntoConstraints = false
+            ftr.addSubview(v)
+        }
         NSLayoutConstraint.activate([
-            rsz.trailingAnchor.constraint(equalTo: pnl.cv.trailingAnchor),
-            rsz.bottomAnchor.constraint(equalTo: pnl.cv.bottomAnchor),
-            rsz.widthAnchor.constraint(equalToConstant: 24),
-            rsz.heightAnchor.constraint(equalToConstant: 24),
-            ln1.trailingAnchor.constraint(equalTo: rsz.trailingAnchor, constant: -6),
-            ln1.bottomAnchor.constraint(equalTo: rsz.bottomAnchor, constant: -6),
-            ln1.widthAnchor.constraint(equalToConstant: 12),
-            ln1.heightAnchor.constraint(equalToConstant: 1),
-            ln2.trailingAnchor.constraint(equalTo: rsz.trailingAnchor, constant: -6),
-            ln2.bottomAnchor.constraint(equalTo: rsz.bottomAnchor, constant: -6),
-            ln2.widthAnchor.constraint(equalToConstant: 1),
-            ln2.heightAnchor.constraint(equalToConstant: 12)
+            minB.leftAnchor.constraint(equalTo: ftr.leftAnchor, constant: 12),
+            minB.topAnchor.constraint(equalTo: ftr.topAnchor, constant: 6),
+            minB.widthAnchor.constraint(equalToConstant: 52),
+            minB.heightAnchor.constraint(equalToConstant: 36),
+            rsz.rightAnchor.constraint(equalTo: ftr.rightAnchor, constant: -4),
+            rsz.topAnchor.constraint(equalTo: ftr.topAnchor, constant: 2),
+            rsz.widthAnchor.constraint(equalToConstant: 44),
+            rsz.heightAnchor.constraint(equalToConstant: 44)
         ])
-        ln1.transform = CGAffineTransform(rotationAngle: -.pi / 4)
-        ln2.transform = CGAffineTransform(rotationAngle: -.pi / 4)
         rsz.addGestureRecognizer(UIPanGestureRecognizer(target: self, action: #selector(rszP(_:))))
         pnl.alpha = 0; pnl.isHidden = true
         view.addSubview(pnl)
@@ -596,18 +638,19 @@ final class OvRt: UIViewController {
         var w: CGFloat, h: CGFloat, x: CGFloat, y: CGFloat
         if dock {
             w = cW > 0 ? min(cW, aw - bs - 3 * m) : min(pad ? 480 : 440, aw - bs - 3 * m)
-            h = col ? 60 : (cH > 0 ? min(cH, ah) : min(pad ? 600 : 460, ah))
+            h = cH > 0 ? min(cH, ah) : min(pad ? 640 : 520, ah)
             x = c.x > b.midX ? bf.minX - m - w : bf.maxX + m
             y = c.y - h / 2
         } else {
             w = cW > 0 ? min(cW, aw) : min(aw, pad ? 420 : 340)
             let up = c.y > b.midY
             let avl = max(up ? bf.minY - m - top : bot - bf.maxY - m, min(160, ah))
-            h = col ? 60 : (cH > 0 ? min(cH, avl, ah) : min(pad ? 640 : 480, avl, ah))
+            h = cH > 0 ? min(cH, avl, ah) : min(pad ? 700 : 620, avl, ah)
             x = c.x < b.midX ? bf.minX : bf.maxX - w
             y = up ? bf.minY - m - h : bf.maxY + m
         }
-        w = max(280, w); h = max(300, h)
+        w = max(280, w); h = col ? 68 : max(300, h)
+        if col && !dock { y = c.y > b.midY ? bf.minY - m - h : bf.maxY + m }
         x = min(max(x, l), max(l, r - w))
         y = min(max(y, top), max(top, bot - h))
         let f = CGRect(x: x, y: y, width: w, height: h)
@@ -689,10 +732,20 @@ final class OvRt: UIViewController {
         default: break
         }
     }
+    private static func grip() -> UIImage {
+        UIGraphicsImageRenderer(size: CGSize(width: 18, height: 18)).image { _ in
+            let p = UIBezierPath()
+            p.move(to: CGPoint(x: 2, y: 16)); p.addLine(to: CGPoint(x: 16, y: 2))
+            p.move(to: CGPoint(x: 10, y: 16)); p.addLine(to: CGPoint(x: 16, y: 10))
+            p.lineWidth = 2.2; p.lineCapStyle = .round
+            UIColor.white.setStroke(); p.stroke()
+        }.withRenderingMode(.alwaysTemplate)
+    }
     @objc private func gtap() { if col { scl(false) } }
     private func scl(_ on: Bool) {
         guard iop, col != on else { return }
         col = on
+        ftrH.constant = on ? 0 : 48
         Hpt.tap(.soft)
         UIView.animate(withDuration: 0.45, delay: 0, usingSpringWithDamping: 0.82, initialSpringVelocity: 0.4, options: [.allowUserInteraction]) {
             self.lpn()
@@ -703,9 +756,10 @@ final class OvRt: UIViewController {
         Hpt.tap(.medium)
         iop ? cls() : opn()
     }
-    private func shk() -> CGAffineTransform { CGAffineTransform(scaleX: 0.2, y: 0.2) }
+    private func shk() -> CGAffineTransform { CGAffineTransform(scaleX: 0.3, y: 0.3) }
     func show(_ vc: UIViewController) {
         opn()
+        scl(false)
         if nav.viewControllers.count > 1 { nav.popToRootViewController(animated: false) }
         nav.pushViewController(vc, animated: true)
     }
@@ -715,7 +769,7 @@ final class OvRt: UIViewController {
         case "d": opn(); if nav.viewControllers.count > 1 { nav.popToRootViewController(animated: false) }; pan0.runS()
         case "r": pan0.togR()
         case "n": show(NtVC())
-        case "f": Flex.sh.on.toggle(); Hpt.tap(); Ut.mp(.fxc); if Flex.sh.on { cls() }
+        case "f": pik()
         case "b": show(BrVC(nil))
         case ",": show(StVC())
         case "o": tgl()
@@ -723,10 +777,97 @@ final class OvRt: UIViewController {
         default: break
         }
     }
+    private func pgv() -> PgB {
+        if let p = pgb { view.bringSubviewToFront(p); return p }
+        let p = PgB()
+        p.translatesAutoresizingMaskIntoConstraints = false
+        p.addAction(UIAction { [weak self] _ in self?.pgx() }, for: .touchUpInside)
+        view.addSubview(p)
+        let w = p.widthAnchor.constraint(equalToConstant: 290)
+        w.priority = .defaultHigh
+        NSLayoutConstraint.activate([w, p.centerXAnchor.constraint(equalTo: view.centerXAnchor), p.widthAnchor.constraint(lessThanOrEqualTo: view.widthAnchor, constant: -32),
+                                     p.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 8)])
+        pgb = p
+        p.alpha = 0
+        view.layoutIfNeeded()
+        p.transform = CGAffineTransform(translationX: 0, y: -60)
+        spr(0.45, 0.25) { p.alpha = 1; p.transform = .identity }
+        return p
+    }
+    private func pgx() {
+        guard let p = pgb else { return }
+        pgb = nil
+        UIView.animate(withDuration: 0.25, animations: { p.alpha = 0; p.transform = CGAffineTransform(translationX: 0, y: -40) }) { _ in p.removeFromSuperview() }
+    }
+    func pgs(_ s: String, _ f: Double) {
+        pgn += 1
+        pgv().run(s, f)
+    }
+    func pge(_ s: String, _ ok: Bool) {
+        pgn += 1
+        let k = pgn
+        pgv().fin(s, ok)
+        ok ? Hpt.suc() : Hpt.tap(.heavy)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in if self?.pgn == k { self?.pgx() } }
+    }
+    func pik() {
+        guard bnr == nil else { return }
+        cls()
+        Flex.sh.sel = nil
+        Flex.sh.ref = nil
+        Flex.sh.on = true
+        btn.isHidden = true
+        let g = Gls(mat: .reg, rad: 24)
+        let l = UILabel()
+        l.text = "Tap anything to dump it"; l.textColor = Thm.txt; l.font = .systemFont(ofSize: 15, weight: .semibold)
+        var c = gcf()
+        c.image = sym("xmark", 12, .bold)
+        let x = UIButton(configuration: c)
+        x.accessibilityLabel = "Cancel"
+        x.addAction(UIAction { [weak self] _ in Hpt.tap(); self?.unp(); self?.opn() }, for: .touchUpInside)
+        let r = UIStackView(arrangedSubviews: [l, x])
+        r.axis = .horizontal; r.spacing = 12; r.alignment = .center
+        r.translatesAutoresizingMaskIntoConstraints = false
+        g.translatesAutoresizingMaskIntoConstraints = false
+        g.cv.addSubview(r)
+        view.addSubview(g)
+        NSLayoutConstraint.activate([
+            x.widthAnchor.constraint(equalToConstant: 34),
+            x.heightAnchor.constraint(equalToConstant: 34),
+            r.leadingAnchor.constraint(equalTo: g.cv.leadingAnchor, constant: 18),
+            r.trailingAnchor.constraint(equalTo: g.cv.trailingAnchor, constant: -7),
+            r.topAnchor.constraint(equalTo: g.cv.topAnchor, constant: 7),
+            r.bottomAnchor.constraint(equalTo: g.cv.bottomAnchor, constant: -7),
+            g.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            g.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 8)
+        ])
+        bnr = g
+        g.alpha = 0
+        g.transform = CGAffineTransform(translationX: 0, y: -24).scaledBy(x: 0.8, y: 0.8)
+        spr(0.45, 0.3) { g.alpha = 1; g.transform = .identity }
+    }
+    private func unp() {
+        Flex.sh.on = false
+        btn.isHidden = false
+        guard let g = bnr else { return }
+        bnr = nil
+        UIView.animate(withDuration: 0.18, animations: { g.alpha = 0; g.transform = CGAffineTransform(translationX: 0, y: -16) }) { _ in g.removeFromSuperview() }
+    }
+    private func got() {
+        guard bnr != nil, let v = Flex.sh.sel else { return }
+        unp()
+        Hpt.suc()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { [weak self, weak v] in
+            guard let self = self, let v = v else { return }
+            self.show(FxDm.make(v))
+            Flex.sh.sel = nil
+        }
+    }
     func opn() {
         guard !iop else { return }
         iop = true
         col = false
+        ftrH.constant = 48
         OvMg.sh.skk(true)
         pnl.layer.removeAllAnimations()
         pnl.transform = .identity
@@ -734,20 +875,29 @@ final class OvRt: UIViewController {
         lpn()
         view.layoutIfNeeded()
         pnl.alpha = 0
+        nav.view.alpha = 0
+        ftr.alpha = 0
         pnl.transform = shk()
-        UIView.animate(withDuration: 0.45, delay: 0, usingSpringWithDamping: 0.78, initialSpringVelocity: 0.6, options: [.allowUserInteraction]) {
-            self.pnl.alpha = 1
-            self.pnl.transform = .identity
+        UIView.animate(withDuration: 0.16, delay: 0, options: [.curveEaseOut, .allowUserInteraction]) { self.pnl.alpha = 1 }
+        spr(0.46, 0.26) { self.pnl.transform = .identity }
+        UIView.animate(withDuration: 0.24, delay: 0.08, options: [.curveEaseOut, .allowUserInteraction]) {
+            self.nav.view.alpha = 1
+            self.ftr.alpha = 1
+        }
+    }
+    private func spr(_ d: TimeInterval, _ b: CGFloat, _ a: @escaping () -> Void, _ z: (() -> Void)? = nil) {
+        if #available(iOS 17.0, *) {
+            UIView.animate(springDuration: d, bounce: b, initialSpringVelocity: 0, delay: 0, options: [.allowUserInteraction], animations: a) { _ in z?() }
+        } else {
+            UIView.animate(withDuration: d, delay: 0, usingSpringWithDamping: 1 - b, initialSpringVelocity: 0, options: [.allowUserInteraction], animations: a) { _ in z?() }
         }
     }
     func cls() {
         guard iop else { return }
         iop = false
         view.endEditing(true)
-        UIView.animate(withDuration: 0.3, delay: 0, usingSpringWithDamping: 0.85, initialSpringVelocity: 0.4, options: [.allowUserInteraction]) {
-            self.pnl.alpha = 0
-            self.pnl.transform = self.shk()
-        } completion: { _ in
+        UIView.animate(withDuration: 0.2, delay: 0.06, options: [.curveEaseIn, .allowUserInteraction]) { self.pnl.alpha = 0 }
+        spr(0.3, 0, { self.pnl.transform = self.shk() }) {
             if !self.iop { self.pnl.isHidden = true; self.pnl.transform = .identity }
         }
         OvMg.sh.skk(false)

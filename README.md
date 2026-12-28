@@ -1,38 +1,51 @@
 # Hexiar
 
-See inside an iPhone app while it runs. A tweak for jailbroken iPhones.
+See inside an iPhone app while it runs. A tweak for jailbroken iPhones on iOS 15 or later.
 
-## Features
+Hold three fingers in any app and a small button appears. Tap it to open the panel. Hold three fingers again to put it all away.
 
-- **Dump**:
-  - Classes, methods, offsets and views.
-  - Unity (`il2cpp`) and React Native (Hermes) apps too.
-  - C and C++ (symbols, vtables, class tree), Swift (types, vtables), JavaScriptCore, Flutter, Xamarin and Cordova or Capacitor apps.
-  - Every dump starts with an `engines` list of what was found. Turn on Full scan in Settings to run every inspector.
-- **Record**:
-  - Calls, touches and screens, live.
-- **Network**:
-  - Requests and their answers.
-- **Views**:
-  - Tap one, then change it.
-- **Files**:
-  - Browse and edit what the app keeps.
+## What it does
 
-Hold three fingers in any app to open it. Do it again to put it away.
+| | |
+|---|---|
+| **Dump** | Every class, method and offset, as text or JSON |
+| **IL2CPP Deep** | Unity classes, fields and the objects alive right now |
+| **Dynamic Dump** | Press play, use the app, press pause. Calls, touches, screens and requests are saved in one zip |
+| **Network** | Requests and their answers, with GraphQL names. Copy one as cURL |
+| **FLEX** | Tap anything on screen to dump it, then change its properties |
+| **Capture** | The current screen: views, SwiftUI, classes and method offsets, as JSON |
+| **Search** | Find a value in memory, then edit or lock it. Or watch for it to change |
+| **Browse** | The app's own files. Open, edit, rename, import and share them |
+| **Saved** | All your dumps and recordings, also the ones saved before a crash |
 
-The panel adapts to portrait and landscape, on iPhone and iPad. On a keyboard, Cmd+D dumps, Cmd+R records, Cmd+O shows or hides the panel.
+It reads Objective-C, Swift, C and C++, Unity (`il2cpp`), React Native (Hermes), Flutter, Xamarin, JavaScriptCore, and Cordova or Capacitor apps.
 
-Network sessions that were opened before Hexiar loads, and background sessions, are not captured.
+## New in 1.7
+
+- A redesigned panel. Every tool is in one list, in Liquid Glass on iOS 26 and a blurred panel before that.
+- Memory Watcher: tell it the value you see and how much it will change, and it finds the place.
+- Exports show their progress at the top of the screen.
 
 ## Install
 
-Add `https://x6x3.github.io/repo/` to Sileo or Zebra, then install **Hexiar**. It needs iOS 15 or later.
+Add `https://x6x3.github.io/repo/` to Sileo or Zebra, then install **Hexiar**.
 
-| Package | Jailbreak |
+You can also take a file from [Releases](https://github.com/x6x3/Hexiar/releases/latest):
+
+| File | For |
 |---|---|
-| `iphoneos-arm` | Rootful |
-| `iphoneos-arm64` | Rootless |
-| `iphoneos-arm64e` | RootHide |
+| `iphoneos-arm.deb` | Rootful |
+| `iphoneos-arm64.deb` | Rootless |
+| `iphoneos-arm64e.deb` | RootHide |
+| `Hexiar.dylib` | Putting it inside an app yourself |
+
+The dylib opens as soon as the app starts. Inject it, then sign the app again.
+
+## Good to know
+
+- With a keyboard, Cmd+D dumps, Cmd+R records, Cmd+N opens Network and Cmd+O shows or hides the panel.
+- Sessions opened before Hexiar loads, and background sessions, are not in Network.
+- Settings has a Light mode for Live recording, if an app gets slow.
 
 ## Build
 
@@ -42,17 +55,4 @@ You need Xcode, `ldid` and `dpkg`.
 bash pkg/make.sh
 ```
 
-The packages are written to `out/`.
-
-To put Hexiar inside an app yourself, run `./build.sh`. It writes `build/Hexiar.dylib`, which opens as soon as the app starts. Inject it, then sign the app again.
-
-## Trace (v1.0.4)
-
-Frida-like tracing on jailbroken devices: hook functions by RVA (args, return, stack), watch memory, find HP/cooldown/gold/position values, walk pointer chains, and sample call frequency by phase. Results are saved in the `trace` section of dumps and the dynamic dump (the manual Trace screen was removed in 1.0.6).
-
-## Auto-trace (v1.0.5)
-
-Dynamic Dump now traces by itself. Press Record, play (menu, match, shop), press Stop, and one `hexiar_dump_<time>.zip` is saved with: `recording.json`, `network.json`, `network.har`, `static.json`, `trace.json`, `frequency.json`, `hp_analysis.json`, `gold_analysis.json`, `cooldown_analysis.json`, `position_analysis.json`, `pointer_tree.json`, `memory_watches.json`, `summary.txt` and `metadata.json`. Settings has an Auto-trace switch (on by default).
-
-## Capture
-One-tap snapshot of everything on screen (views, SwiftUI, classes with method offsets, device motion), saved as JSON under Saved.
+The packages are written to `out/`. For the dylib alone, run `./build.sh`. It writes `build/Hexiar.dylib`.

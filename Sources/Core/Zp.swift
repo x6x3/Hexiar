@@ -31,48 +31,37 @@ enum Zp {
         var us: UInt64
         var md: UInt16
     }
-    static func mk(_ files: [(String, URL)], to dst: URL) -> Bool {
+    private typealias Cf = @convention(c) (UInt, UnsafePointer<UInt8>?, UInt32) -> UInt
+    private static let cfn: Cf? = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "crc32").map { unsafeBitCast($0, to: Cf.self) }
+    private static func crx(_ c: UInt32, _ p: UnsafeRawBufferPointer) -> UInt32 {
+        guard let f = cfn, let b = p.bindMemory(to: UInt8.self).baseAddress, p.count > 0 else { return crc(c, p) }
+        return UInt32(truncatingIfNeeded: f(UInt(c), b, UInt32(p.count)))
+    }
+    private static func one(_ src: URL, _ tmp: URL, _ sto: Bool, _ adv: (Int) -> Void) -> Ent? {
         let fm = FileManager.default
-        try? fm.removeItem(at: dst)
-        guard fm.createFile(atPath: dst.path, contents: nil), let fh = try? FileHandle(forWritingTo: dst) else { return false }
-        var es = [Ent]()
-        var pos: UInt64 = 0
-        let (dt, dd) = dos(Date())
-        func wr(_ d: Data) throws { try fh.write(contentsOf: d); pos += UInt64(d.count) }
+        guard let rh = try? FileHandle(forReadingFrom: src), fm.createFile(atPath: tmp.path, contents: nil), let wh = try? FileHandle(forWritingTo: tmp) else { return nil }
+        defer { try? rh.close(); try? wh.close() }
+        var e = Ent(nm: Data(), off: 0, crc: 0, cs: 0, us: 0, md: sto ? 0 : 8)
+        let cap = 1 << 20
+        let ob = UnsafeMutablePointer<UInt8>.allocate(capacity: cap)
+        defer { ob.deallocate() }
+        let sp = UnsafeMutablePointer<compression_stream>.allocate(capacity: 1)
+        defer { sp.deallocate() }
+        sp.initialize(to: compression_stream(dst_ptr: ob, dst_size: 0, src_ptr: UnsafePointer(ob), src_size: 0, state: nil))
+        if !sto { guard compression_stream_init(sp, COMPRESSION_STREAM_ENCODE, COMPRESSION_ZLIB) == COMPRESSION_STATUS_OK else { return nil } }
+        defer { if !sto { compression_stream_destroy(sp) } }
         do {
-            for (name, url) in files {
-                guard let rh = try? FileHandle(forReadingFrom: url) else { continue }
-                defer { try? rh.close() }
-                let nm = Data(name.utf8)
-                let off = pos
-                var h = Data()
-                h += le(0x04034b50, 4); h += le(20, 2); h += le(0x0800, 2); h += le(8, 2)
-                h += le(UInt64(dt), 2); h += le(UInt64(dd), 2)
-                h += le(0, 4); h += le(0, 4); h += le(0, 4)
-                h += le(UInt64(nm.count), 2); h += le(0, 2); h += nm
-                try wr(h)
-                var cr: UInt32 = 0
-                var us: UInt64 = 0
-                var cs: UInt64 = 0
-                let cap = 1 << 18
-                let ob = UnsafeMutablePointer<UInt8>.allocate(capacity: cap)
-                defer { ob.deallocate() }
-                let sp = UnsafeMutablePointer<compression_stream>.allocate(capacity: 1)
-                defer { sp.deallocate() }
-                sp.initialize(to: compression_stream(dst_ptr: ob, dst_size: 0, src_ptr: UnsafePointer<UInt8>(bitPattern: 1)!, src_size: 0, state: nil))
-                guard compression_stream_init(sp, COMPRESSION_STREAM_ENCODE, COMPRESSION_ZLIB) == COMPRESSION_STATUS_OK else { throw CocoaError(.fileWriteUnknown) }
-                defer { compression_stream_destroy(sp) }
-                var fin = false
-                while !fin {
-                    let ch = autoreleasepool { rh.readData(ofLength: 1 << 20) }
+            var fin = false
+            while !fin {
+                try autoreleasepool {
+                    let ch = try rh.read(upToCount: 1 << 20) ?? Data()
                     fin = ch.isEmpty
-                    ch.withUnsafeBytes { raw in
-                        cr = crc(cr, raw)
-                        us += UInt64(raw.count)
-                    }
+                    adv(ch.count)
+                    ch.withUnsafeBytes { e.crc = crx(e.crc, $0) }
+                    e.us += UInt64(ch.count)
+                    if sto { if !fin { try wh.write(contentsOf: ch); e.cs += UInt64(ch.count) }; return }
                     try ch.withUnsafeBytes { (raw: UnsafeRawBufferPointer) in
-                        var d: UInt8 = 0
-                        sp.pointee.src_ptr = raw.bindMemory(to: UInt8.self).baseAddress ?? withUnsafePointer(to: &d) { $0 }
+                        sp.pointee.src_ptr = raw.bindMemory(to: UInt8.self).baseAddress ?? UnsafePointer(ob)
                         sp.pointee.src_size = raw.count
                         var done = false
                         repeat {
@@ -80,19 +69,70 @@ enum Zp {
                             sp.pointee.dst_size = cap
                             let r = compression_stream_process(sp, fin ? Int32(COMPRESSION_STREAM_FINALIZE.rawValue) : 0)
                             let w = cap - sp.pointee.dst_size
-                            if w > 0 { try wr(Data(bytes: ob, count: w)); cs += UInt64(w) }
+                            if w > 0 { try wh.write(contentsOf: Data(bytesNoCopy: ob, count: w, deallocator: .none)); e.cs += UInt64(w) }
                             if r == COMPRESSION_STATUS_ERROR { throw CocoaError(.fileWriteUnknown) }
                             if r == COMPRESSION_STATUS_END { done = true }
                         } while !done && (fin || sp.pointee.src_size > 0 || sp.pointee.dst_size == 0)
                     }
                 }
-                let end = pos
-                var p = Data()
-                p += le(UInt64(cr), 4); p += le(cs, 4); p += le(us, 4)
-                try fh.seek(toOffset: off + 14)
-                try fh.write(contentsOf: p)
-                try fh.seek(toOffset: end)
-                es.append(Ent(nm: nm, off: off, crc: cr, cs: cs, us: us, md: 8))
+            }
+        } catch { return nil }
+        return e
+    }
+    static func mk(_ src: [(String, URL)], to dst: URL, _ prg: ((Double) -> Void)? = nil) -> Bool {
+        let fm = FileManager.default
+        try? fm.removeItem(at: dst)
+        let wd = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("hxz_\(UUID().uuidString)", isDirectory: true)
+        guard !src.isEmpty, (try? fm.createDirectory(at: wd, withIntermediateDirectories: true)) != nil else { return false }
+        defer { try? fm.removeItem(at: wd) }
+        let szs = src.map { (try? $0.1.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0 }
+        let tot = Double(max(1, szs.reduce(0, +)))
+        let lk = NSLock()
+        var dn = 0.0
+        var rs = [Ent?](repeating: nil, count: src.count)
+        let oq = OperationQueue()
+        oq.maxConcurrentOperationCount = max(2, min(4, ProcessInfo.processInfo.activeProcessorCount - 1))
+        oq.qualityOfService = .userInitiated
+        for i in src.indices.sorted(by: { szs[$0] > szs[$1] }) {
+            oq.addOperation {
+                let e = one(src[i].1, wd.appendingPathComponent("\(i)"), src[i].1.pathExtension == "zip") { n in
+                    lk.lock(); dn += Double(n); let f = dn / tot; lk.unlock()
+                    prg?(min(1, f) * 0.95)
+                }
+                lk.lock(); rs[i] = e; lk.unlock()
+            }
+        }
+        oq.waitUntilAllOperationsAreFinished()
+        let lim = UInt64(UInt32.max)
+        guard rs.compactMap({ $0 }).allSatisfy({ $0.us < lim && $0.cs < lim }), rs.reduce(UInt64(0), { $0 + ($1?.cs ?? 0) }) < lim - 10_000_000,
+              fm.createFile(atPath: dst.path, contents: nil), let fh = try? FileHandle(forWritingTo: dst) else { return false }
+        var es = [Ent]()
+        var pos: UInt64 = 0
+        let (dt, dd) = dos(Date())
+        func wr(_ d: Data) throws { try fh.write(contentsOf: d); pos += UInt64(d.count) }
+        do {
+            for (i, f) in src.enumerated() {
+                guard var e = rs[i] else { continue }
+                e.nm = Data(f.0.utf8); e.off = pos
+                var h = Data()
+                h += le(0x04034b50, 4); h += le(20, 2); h += le(0x0800, 2); h += le(UInt64(e.md), 2)
+                h += le(UInt64(dt), 2); h += le(UInt64(dd), 2)
+                h += le(UInt64(e.crc), 4); h += le(e.cs, 4); h += le(e.us, 4)
+                h += le(UInt64(e.nm.count), 2); h += le(0, 2); h += e.nm
+                try wr(h)
+                let t = wd.appendingPathComponent("\(i)")
+                let rh = try FileHandle(forReadingFrom: t)
+                var fin = false
+                while !fin {
+                    try autoreleasepool {
+                        let d = try rh.read(upToCount: 4 << 20) ?? Data()
+                        fin = d.isEmpty
+                        if !fin { try wr(d) }
+                    }
+                }
+                try? rh.close()
+                try? fm.removeItem(at: t)
+                es.append(e)
             }
             let cd = pos
             for e in es {
@@ -116,7 +156,8 @@ enum Zp {
             try? fm.removeItem(at: dst)
             return false
         }
-        return !es.isEmpty
+        prg?(1)
+        return es.count == src.count || !es.isEmpty
     }
     static func ls(_ u: URL) -> [(String, UInt64)] {
         guard let d = try? Data(contentsOf: u, options: .mappedIfSafe), d.count > 22 else { return [] }

@@ -105,14 +105,14 @@ final class Asv {
         guard JSONSerialization.isValidJSONObject(o) else { return nil }
         return try? JSONSerialization.data(withJSONObject: o)
     }
-    private func net(_ since: Date) -> [[String: Any]] {
-        guard let l = NLog.sh.snp(since, 0.3) else { return [] }
+    private func net(_ snc: Date) -> [[String: Any]] {
+        guard let l = NLog.sh.snp(snc, 0.3) else { return [] }
         return l.suffix(400).map { e in
             var d: [String: Any] = ["id": e.id, "kind": e.kind, "timestamp": Ut.iso(e.beg), "method": e.mtd, "url": String(e.url.prefix(500)),
                                     "requestSize": e.rqSz, "responseSize": e.rsSz, "finished": e.fin]
             if let c = e.code { d["statusCode"] = c }
             if let t = e.dur { d["durationMs"] = Int(t * 1000) }
-            if let r = e.error { d["error"] = r }
+            if let r = e.err { d["error"] = r }
             return d
         }
     }

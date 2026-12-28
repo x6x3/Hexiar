@@ -8,16 +8,14 @@ private enum NF: Int, CaseIterable {
         case .api: return e.cat == "api"
         case .gql: return e.cat == "graphql"
         case .med: return e.cat == "media"
-        case .err: return e.isErr
+        case .err: return e.errd
         }
     }
 }
 private enum NH {
-    static let bg = UIColor.black
-    static let row = UIColor.black
     static let dim = UIColor(white: 1, alpha: 0.12)
     static let sub = UIColor(white: 1, alpha: 0.55)
-    static let sep = UIColor(white: 1, alpha: 0.12)
+    static let sep = Thm.sep
     static let red = UIColor(red: 1, green: 0.27, blue: 0.23, alpha: 1)
     static let tf: DateFormatter = {
         let f = DateFormatter()
@@ -27,78 +25,71 @@ private enum NH {
     static func sz(_ n: Int) -> String { ByteCountFormatter.string(fromByteCount: Int64(n), countStyle: .file) }
     static func st(_ e: NEnt) -> String {
         if let c = e.code { return "\(c)" }
-        if e.error != nil { return e.pin ? "PINNED" : "FAILED" }
+        if e.err != nil { return e.pin ? "PINNED" : "FAILED" }
         return e.fin ? "-" : "PENDING"
     }
-    static func sb(_ e: NEnt) -> String {
-        var p = [e.mtd, st(e)]
-        if !e.host.isEmpty { p.append(e.host) }
-        if e.rsSz > 0 { p.append(sz(e.rsSz)) }
-        if let d = e.dur { p.append("\(Int((d * 1000).rounded()))ms") }
-        p.append(tf.string(from: e.beg))
-        return p.joined(separator: " · ")
-    }
-    static func btn(_ n: String, _ pt: CGFloat = 16) -> UIButton {
-        let b = UIButton(type: .system)
-        b.setImage(sym(n, pt, .semibold), for: .normal)
-        b.tintColor = .white
-        b.backgroundColor = dim
-        b.layer.cornerRadius = 18
-        b.layer.cornerCurve = .continuous
-        b.translatesAutoresizingMaskIntoConstraints = false
-        b.widthAnchor.constraint(equalToConstant: 36).isActive = true
-        b.heightAnchor.constraint(equalToConstant: 36).isActive = true
-        return b
+    static func cl(_ e: NEnt) -> UIColor {
+        if e.err != nil || (e.code ?? 0) >= 500 { return red }
+        guard let c = e.code else { return sub }
+        return c >= 300 ? .systemOrange : .systemGreen
     }
 }
 private final class NRw: UITableViewCell {
+    let cd = UILabel()
     let tl = UILabel()
     let sl = UILabel()
-    let ch = UIImageView(image: sym("chevron.right", 12, .semibold))
+    let rl = UILabel()
     override init(style: UITableViewCell.CellStyle, reuseIdentifier: String?) {
         super.init(style: style, reuseIdentifier: reuseIdentifier)
-        backgroundColor = NH.row; contentView.backgroundColor = NH.row
+        backgroundColor = .clear; contentView.backgroundColor = .clear
         let sv = UIView(); sv.backgroundColor = NH.dim
         selectedBackgroundView = sv
-        tl.font = .systemFont(ofSize: 15, weight: .semibold)
-        tl.numberOfLines = 2
+        cd.font = .monospacedSystemFont(ofSize: 12, weight: .bold)
+        cd.textAlignment = .center
+        cd.adjustsFontSizeToFitWidth = true; cd.minimumScaleFactor = 0.7
+        cd.layer.cornerRadius = 8; cd.layer.cornerCurve = .continuous; cd.clipsToBounds = true
+        tl.font = .systemFont(ofSize: 14, weight: .semibold)
         tl.lineBreakMode = .byTruncatingMiddle
-        sl.font = .monospacedDigitSystemFont(ofSize: 12, weight: .regular)
-        sl.numberOfLines = 2
-        ch.tintColor = UIColor(white: 1, alpha: 0.3)
-        ch.setContentHuggingPriority(.required, for: .horizontal)
+        sl.font = .systemFont(ofSize: 11); sl.textColor = NH.sub
+        sl.lineBreakMode = .byTruncatingMiddle
+        rl.font = .monospacedDigitSystemFont(ofSize: 11, weight: .regular); rl.textColor = NH.sub
+        rl.numberOfLines = 2; rl.textAlignment = .right
+        rl.setContentCompressionResistancePriority(.required, for: .horizontal)
+        rl.setContentHuggingPriority(.required, for: .horizontal)
         let st = UIStackView(arrangedSubviews: [tl, sl])
-        st.axis = .vertical; st.spacing = 3
-        let r = UIStackView(arrangedSubviews: [st, ch])
+        st.axis = .vertical; st.spacing = 2
+        let r = UIStackView(arrangedSubviews: [cd, st, rl])
         r.axis = .horizontal; r.spacing = 10; r.alignment = .center
         r.translatesAutoresizingMaskIntoConstraints = false
         contentView.addSubview(r)
         NSLayoutConstraint.activate([
-            r.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 16),
-            r.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -16),
-            r.topAnchor.constraint(equalTo: contentView.topAnchor, constant: 11),
-            r.bottomAnchor.constraint(equalTo: contentView.bottomAnchor, constant: -11)
+            cd.widthAnchor.constraint(equalToConstant: 44),
+            cd.heightAnchor.constraint(equalToConstant: 26),
+            r.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 12),
+            r.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -12),
+            r.topAnchor.constraint(equalTo: contentView.topAnchor, constant: 9),
+            r.bottomAnchor.constraint(equalTo: contentView.bottomAnchor, constant: -9)
         ])
-        separatorInset = UIEdgeInsets(top: 0, left: 16, bottom: 0, right: 0)
+        separatorInset = UIEdgeInsets(top: 0, left: 66, bottom: 0, right: 0)
     }
     required init?(coder: NSCoder) { fatalError() }
     func conf(_ e: NEnt) {
-        tl.text = e.title
-        sl.text = NH.sb(e)
-        tl.textColor = e.isErr ? NH.red : .white
-        sl.textColor = e.isErr ? NH.red : NH.sub
+        let c = NH.cl(e)
+        cd.text = e.code.map { "\($0)" } ?? (e.err != nil ? "ERR" : "...")
+        cd.textColor = c; cd.backgroundColor = c.withAlphaComponent(0.16)
+        tl.text = e.ttl
+        tl.textColor = e.errd ? NH.red : .white
+        sl.text = e.host.isEmpty ? e.mtd : e.mtd + "  " + e.host
+        let d = e.dur.map { "\(Int(($0 * 1000).rounded())) ms" } ?? ""
+        rl.text = (e.rsSz > 0 ? NH.sz(e.rsSz) : "") + "\n" + d
     }
 }
 final class NtVC: Sub, UITableViewDataSource, UITableViewDelegate, UISearchBarDelegate {
     private let tbl = UITableView(frame: .zero, style: .plain)
     private let eml = UILabel()
     private let sbr = UISearchBar()
-    private let ttl = UILabel()
-    private let xb = NH.btn("xmark", 14)
-    private let pb = NH.btn("play.fill", 14)
-    private let mb = NH.btn("ellipsis", 16)
-    private let chp = UIScrollView()
-    private var cb = [UIButton]()
+    private var pb: UIBarButtonItem!
+    private let chs = UIStackView()
     private var itms: [NEnt] = []
     private var flt = NF.all
     private var qry = ""
@@ -108,42 +99,27 @@ final class NtVC: Sub, UITableViewDataSource, UITableViewDelegate, UISearchBarDe
     override func viewDidLoad() {
         super.viewDidLoad()
         _ = saf { NtIn.sh.ini() }
-        view.backgroundColor = NH.bg
-        ttl.text = "Network"
-        ttl.textColor = .white
-        ttl.font = .systemFont(ofSize: 17, weight: .semibold)
-        ttl.textAlignment = .center
-        xb.addTarget(self, action: #selector(back), for: .touchUpInside)
-        xb.accessibilityLabel = "Close"
-        pb.addTarget(self, action: #selector(togN), for: .touchUpInside)
-        mb.showsMenuAsPrimaryAction = true
+        view.backgroundColor = .clear
+        title = "Network"
+        pb = UIBarButtonItem(image: sym("play.fill", 15), style: .plain, target: self, action: #selector(togN))
+        let mb = UIBarButtonItem(image: sym("ellipsis"), menu: menu())
         mb.accessibilityLabel = "More"
-        let tr = UIStackView(arrangedSubviews: [pb, mb])
-        tr.axis = .horizontal; tr.spacing = 8
-        let bar = UIView()
-        for v in [xb, ttl, tr] { v.translatesAutoresizingMaskIntoConstraints = false; bar.addSubview(v) }
-        bar.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(bar)
-        chp.showsHorizontalScrollIndicator = false
-        chp.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(chp)
-        let cs = UIStackView()
-        cs.axis = .horizontal; cs.spacing = 8
-        cs.translatesAutoresizingMaskIntoConstraints = false
-        chp.addSubview(cs)
+        navigationItem.rightBarButtonItems = [mb, pb]
+        chs.axis = .horizontal; chs.spacing = 6
+        chs.translatesAutoresizingMaskIntoConstraints = false
         for f in NF.allCases {
-            let b = UIButton(type: .system)
-            b.setTitle(f.ttl, for: .normal)
-            b.titleLabel?.font = .systemFont(ofSize: 14, weight: .semibold)
-            b.contentEdgeInsets = UIEdgeInsets(top: 8, left: 16, bottom: 8, right: 16)
-            b.layer.cornerRadius = 17
-            b.layer.cornerCurve = .continuous
+            let b = UIButton(configuration: gcf())
             b.tag = f.rawValue
             b.addTarget(self, action: #selector(pick(_:)), for: .touchUpInside)
-            cs.addArrangedSubview(b)
-            cb.append(b)
+            chs.addArrangedSubview(b)
         }
-        tbl.backgroundColor = NH.bg
+        let chp = UIScrollView()
+        chp.showsHorizontalScrollIndicator = false
+        chp.layer.cornerRadius = 16
+        chp.translatesAutoresizingMaskIntoConstraints = false
+        chp.addSubview(chs)
+        view.addSubview(chp)
+        tbl.backgroundColor = .clear
         tbl.separatorColor = NH.sep
         tbl.dataSource = self; tbl.delegate = self
         tbl.register(NRw.self, forCellReuseIdentifier: "c")
@@ -158,7 +134,7 @@ final class NtVC: Sub, UITableViewDataSource, UITableViewDelegate, UISearchBarDe
         eml.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(eml)
         sbr.searchBarStyle = .minimal
-        sbr.placeholder = "Search URL, query or surface"
+        sbr.placeholder = "Search requests"
         sbr.autocapitalizationType = .none
         sbr.autocorrectionType = .no
         sbr.overrideUserInterfaceStyle = .dark
@@ -170,26 +146,16 @@ final class NtVC: Sub, UITableViewDataSource, UITableViewDelegate, UISearchBarDe
         view.addSubview(ln)
         let g = view.safeAreaLayoutGuide
         NSLayoutConstraint.activate([
-            bar.topAnchor.constraint(equalTo: g.topAnchor, constant: 6),
-            bar.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 14),
-            bar.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -14),
-            bar.heightAnchor.constraint(equalToConstant: 40),
-            xb.leadingAnchor.constraint(equalTo: bar.leadingAnchor),
-            xb.centerYAnchor.constraint(equalTo: bar.centerYAnchor),
-            ttl.centerXAnchor.constraint(equalTo: bar.centerXAnchor),
-            ttl.centerYAnchor.constraint(equalTo: bar.centerYAnchor),
-            tr.trailingAnchor.constraint(equalTo: bar.trailingAnchor),
-            tr.centerYAnchor.constraint(equalTo: bar.centerYAnchor),
-            chp.topAnchor.constraint(equalTo: bar.bottomAnchor, constant: 8),
-            chp.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            chp.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            chp.heightAnchor.constraint(equalToConstant: 42),
-            cs.leadingAnchor.constraint(equalTo: chp.contentLayoutGuide.leadingAnchor, constant: 14),
-            cs.trailingAnchor.constraint(equalTo: chp.contentLayoutGuide.trailingAnchor, constant: -14),
-            cs.centerYAnchor.constraint(equalTo: chp.centerYAnchor),
-            cs.heightAnchor.constraint(equalToConstant: 34),
-            chp.contentLayoutGuide.heightAnchor.constraint(equalTo: chp.frameLayoutGuide.heightAnchor),
-            tbl.topAnchor.constraint(equalTo: chp.bottomAnchor, constant: 4),
+            chp.topAnchor.constraint(equalTo: g.topAnchor, constant: 4),
+            chp.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 12),
+            chp.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -12),
+            chp.heightAnchor.constraint(equalToConstant: 32),
+            chs.topAnchor.constraint(equalTo: chp.contentLayoutGuide.topAnchor),
+            chs.bottomAnchor.constraint(equalTo: chp.contentLayoutGuide.bottomAnchor),
+            chs.leadingAnchor.constraint(equalTo: chp.contentLayoutGuide.leadingAnchor),
+            chs.trailingAnchor.constraint(equalTo: chp.contentLayoutGuide.trailingAnchor),
+            chs.heightAnchor.constraint(equalTo: chp.frameLayoutGuide.heightAnchor),
+            tbl.topAnchor.constraint(equalTo: chp.bottomAnchor, constant: 6),
             tbl.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             tbl.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             tbl.bottomAnchor.constraint(equalTo: ln.topAnchor),
@@ -204,19 +170,16 @@ final class NtVC: Sub, UITableViewDataSource, UITableViewDelegate, UISearchBarDe
             eml.centerYAnchor.constraint(equalTo: tbl.centerYAnchor),
             eml.leadingAnchor.constraint(greaterThanOrEqualTo: view.leadingAnchor, constant: 32)
         ])
-        mb.menu = menu()
         NotificationCenter.default.addObserver(self, selector: #selector(chg), name: .ntu, object: nil)
         sty()
         rld()
     }
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
-        navigationController?.setNavigationBarHidden(true, animated: false)
         rld()
     }
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
-        if isMovingFromParent { navigationController?.setNavigationBarHidden(false, animated: false) }
         view.endEditing(true)
     }
     private func menu() -> UIMenu {
@@ -229,21 +192,24 @@ final class NtVC: Sub, UITableViewDataSource, UITableViewDelegate, UISearchBarDe
         return UIMenu(children: [ex, cl])
     }
     private func sty() {
-        for b in cb {
-            let s = b.tag == flt.rawValue
-            b.backgroundColor = s ? .white : NH.dim
-            b.setTitleColor(s ? .black : .white, for: .normal)
-        }
         let on = NtIn.sh.on
-        pb.setImage(sym(on ? "stop.fill" : "play.fill", 14, .bold), for: .normal)
-        pb.tintColor = on ? NH.red : .white
-        pb.accessibilityLabel = on ? "Stop recording" : "Start recording"
+        pb.image = sym(on ? "pause.fill" : "play.fill", 15, .bold)
+        pb.accessibilityLabel = on ? "Pause capture" : "Start capture"
         eml.text = on ? "No requests yet" : "Paused"
+        let all = NLog.sh.ents
+        for case let b as UIButton in chs.arrangedSubviews {
+            guard let f = NF(rawValue: b.tag) else { continue }
+            var c = gcf(f == flt)
+            let n = all.filter { f.ok($0) }.count
+            c.title = n > 0 ? "\(f.ttl) \(n)" : f.ttl
+            c.contentInsets = NSDirectionalEdgeInsets(top: 6, leading: 12, bottom: 6, trailing: 12)
+            c.titleTextAttributesTransformer = gfn(12)
+            b.configuration = c
+        }
     }
     @objc private func pick(_ b: UIButton) {
         Hpt.tap()
         flt = NF(rawValue: b.tag) ?? .all
-        sty()
         rld()
     }
     @objc private func togN() {
@@ -309,7 +275,7 @@ final class NtVC: Sub, UITableViewDataSource, UITableViewDelegate, UISearchBarDe
         if let v = e.gql { d["graphql_name"] = v }
         if let v = e.did { d["graphql_doc_id"] = v }
         if let v = e.srf { d["surface"] = v }
-        if let v = e.error { d["error"] = v }
+        if let v = e.err { d["error"] = v }
         if let v = e.mime { d["mime"] = v }
         if let v = e.rqB { d["request_body"] = v }
         if let v = e.rsB { d["response_body"] = v }
@@ -356,6 +322,8 @@ final class NtDV: Sub {
     private let id: Int
     private var ent: NEnt?
     private var pln = ""
+    private let tbs = UISegmentedControl(items: ["Overview", "Request", "Response"])
+    private var pgs: [NSAttributedString] = []
     init(_ id: Int) {
         self.id = id
         super.init(nibName: nil, bundle: nil)
@@ -370,34 +338,21 @@ final class NtDV: Sub {
     }
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = NH.bg
-        navigationController?.setNavigationBarHidden(true, animated: false)
-        let bk = NH.btn("chevron.left", 14)
-        bk.addTarget(self, action: #selector(back), for: .touchUpInside)
-        let t = UILabel()
-        t.textColor = .white
-        t.font = .systemFont(ofSize: 17, weight: .semibold)
-        t.textAlignment = .center
-        t.lineBreakMode = .byTruncatingMiddle
+        view.backgroundColor = .clear
         ent = NLog.sh.ent(id)
-        t.text = ent.map { ($0.title as NSString).lastPathComponent } ?? "Request"
-        let cp = NH.btn("doc.on.doc", 14)
-        cp.showsMenuAsPrimaryAction = true
-        cp.menu = UIMenu(children: [
+        title = ent.map { ($0.ttl as NSString).lastPathComponent } ?? "Request"
+        let cpm = UIMenu(children: [
             UIAction(title: "Copy cURL", image: sym("terminal")) { [weak self] _ in if let e = self?.ent { UIPasteboard.general.string = NtDV.curl(e) } },
             UIAction(title: "Copy URL", image: sym("link")) { [weak self] _ in UIPasteboard.general.string = self?.ent?.url },
             UIAction(title: "Copy response", image: sym("text.alignleft")) { [weak self] _ in UIPasteboard.general.string = self?.ent?.rsB },
             UIAction(title: "Copy everything", image: sym("doc.on.doc")) { [weak self] _ in UIPasteboard.general.string = self?.pln }
         ])
-        let sh = NH.btn("square.and.arrow.up", 14)
-        sh.addTarget(self, action: #selector(shr), for: .touchUpInside)
-        let tr = UIStackView(arrangedSubviews: [cp, sh])
-        tr.axis = .horizontal; tr.spacing = 8
-        let bar = UIView()
-        for v in [bk, t, tr] { v.translatesAutoresizingMaskIntoConstraints = false; bar.addSubview(v) }
-        bar.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(bar)
-        tv.backgroundColor = NH.bg
+        let cp = UIBarButtonItem(image: sym("doc.on.doc"), menu: cpm)
+        cp.accessibilityLabel = "Copy"
+        let sh = UIBarButtonItem(image: sym("square.and.arrow.up"), style: .plain, target: self, action: #selector(shr))
+        sh.accessibilityLabel = "Share"
+        navigationItem.rightBarButtonItems = [sh, cp]
+        tv.backgroundColor = .clear
         tv.isEditable = false
         tv.alwaysBounceVertical = true
         tv.textContainerInset = UIEdgeInsets(top: 12, left: 12, bottom: 24, right: 12)
@@ -405,21 +360,19 @@ final class NtDV: Sub {
         tv.text = "Loading..."
         tv.textColor = NH.sub
         view.addSubview(tv)
+        tbs.selectedSegmentIndex = 0
+        tbs.selectedSegmentTintColor = UIColor(white: 1, alpha: 0.25)
+        tbs.setTitleTextAttributes([.foregroundColor: UIColor.white], for: .normal)
+        tbs.setTitleTextAttributes([.foregroundColor: UIColor.white], for: .selected)
+        tbs.addAction(UIAction { [weak self] _ in Hpt.tap(.soft); self?.shw() }, for: .valueChanged)
+        tbs.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(tbs)
         let g = view.safeAreaLayoutGuide
         NSLayoutConstraint.activate([
-            bar.topAnchor.constraint(equalTo: g.topAnchor, constant: 6),
-            bar.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 14),
-            bar.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -14),
-            bar.heightAnchor.constraint(equalToConstant: 40),
-            bk.leadingAnchor.constraint(equalTo: bar.leadingAnchor),
-            bk.centerYAnchor.constraint(equalTo: bar.centerYAnchor),
-            t.centerXAnchor.constraint(equalTo: bar.centerXAnchor),
-            t.centerYAnchor.constraint(equalTo: bar.centerYAnchor),
-            t.leadingAnchor.constraint(greaterThanOrEqualTo: bk.trailingAnchor, constant: 8),
-            t.trailingAnchor.constraint(lessThanOrEqualTo: tr.leadingAnchor, constant: -8),
-            tr.trailingAnchor.constraint(equalTo: bar.trailingAnchor),
-            tr.centerYAnchor.constraint(equalTo: bar.centerYAnchor),
-            tv.topAnchor.constraint(equalTo: bar.bottomAnchor, constant: 6),
+            tbs.topAnchor.constraint(equalTo: g.topAnchor, constant: 4),
+            tbs.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 12),
+            tbs.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -12),
+            tv.topAnchor.constraint(equalTo: tbs.bottomAnchor, constant: 4),
             tv.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             tv.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             tv.bottomAnchor.constraint(equalTo: g.bottomAnchor)
@@ -430,12 +383,18 @@ final class NtDV: Sub {
         Hpt.tap()
         if let u = FlMg.sh.save(pfx: "request", cont: pln, ext: "txt") { FlMg.sh.shre(u) }
     }
+    private func shw() {
+        guard tbs.selectedSegmentIndex < pgs.count else { return }
+        tv.attributedText = pgs[tbs.selectedSegmentIndex]
+        tv.setContentOffset(.zero, animated: false)
+    }
     private func bld() {
         guard let e = ent else { tv.text = "Request no longer available."; return }
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             let hf = UIFont.monospacedSystemFont(ofSize: 12, weight: .bold)
             let bf = UIFont.monospacedSystemFont(ofSize: 11, weight: .regular)
-            let at = NSMutableAttributedString()
+            var at = NSMutableAttributedString()
+            var all = [NSAttributedString]()
             var pl = ""
             func add(_ s: String, _ f: UIFont, _ c: UIColor) {
                 guard !s.isEmpty else { return }
@@ -447,7 +406,7 @@ final class NtDV: Sub {
                 add((b?.isEmpty == false ? b! : "none") + "\n", bf, NH.sub)
             }
             func hd(_ h: [String: String]) -> String? { h.isEmpty ? nil : h.keys.sorted { $0.lowercased() < $1.lowercased() }.map { "\($0): \(h[$0] ?? "")" }.joined(separator: "\n") }
-            add("\(e.mtd) \(e.url)\n", hf, e.isErr ? NH.red : .white)
+            add("\(e.mtd) \(e.url)\n", hf, e.errd ? NH.red : .white)
             var ov = "Status: \(NH.st(e))\n"
             if let d = e.dur { ov += "Duration: \(Int((d * 1000).rounded())) ms\n" }
             ov += "Size: \(NH.sz(e.rsSz))\n"
@@ -456,7 +415,7 @@ final class NtDV: Sub {
             if let v = e.gql { ov += "GraphQL query: \(v)\n" }
             if let v = e.did { ov += "Document ID: \(v)\n" }
             if let v = e.srf { ov += "Surface: \(v)\n" }
-            if let v = e.error { ov += "Error: \(v)\n" }
+            if let v = e.err { ov += "Error: \(v)\n" }
             if e.pin { ov += "Pinning: blocked by app trust check\n" }
             if let v = e.rdTo { ov += "Redirect to: \(v)\n" }
             add("\n", bf, .white)
@@ -464,6 +423,7 @@ final class NtDV: Sub {
             if !e.tm.isEmpty {
                 sec("Timing", e.tm.keys.sorted().map { "\($0): \(e.tm[$0] ?? "")" }.joined(separator: "\n"))
             }
+            all.append(at); at = NSMutableAttributedString()
             sec("Request Headers", hd(e.rqH))
             var rq = e.rqB.flatMap { NtU.pty($0, NtEx.hv(e.rqH, "content-type")) ?? $0 }
             if let r = rq, !r.hasPrefix("<"), r.contains("="), !r.hasPrefix("{"), !r.hasPrefix("["), !r.contains("\n") {
@@ -475,16 +435,20 @@ final class NtDV: Sub {
                 }.joined(separator: "\n")
             }
             sec("Request Body", rq)
+            all.append(at); at = NSMutableAttributedString()
             sec("Response Headers", hd(e.rsH))
             var rs = e.rsB.flatMap { NtU.pty($0, e.mime) ?? $0 }
             if rs == nil { rs = e.fin ? (e.rsSz > 0 ? "not captured (\(NH.sz(e.rsSz)))" : "empty") : "pending" }
             sec("Response Body", rs)
             if !e.tls.isEmpty { sec("TLS", e.tls.keys.sorted().map { "\($0): \(e.tls[$0] ?? "")" }.joined(separator: "\n")) }
             if !e.ws.isEmpty { sec("WebSocket Messages", e.ws.suffix(200).map { "\($0["dir"] ?? "") \($0["type"] ?? "") \($0["data"] ?? "")" }.joined(separator: "\n")) }
+            all.append(at)
+            let out = all
             DispatchQueue.main.async {
                 guard let self = self else { return }
                 self.pln = pl
-                self.tv.attributedText = at
+                self.pgs = out
+                self.shw()
             }
         }
     }

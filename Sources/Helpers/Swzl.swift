@@ -5,12 +5,12 @@ import Darwin
 enum Swzl {
     @discardableResult
     static func sw(_ cls: AnyClass, _ orig: Selector, _ repl: Selector, cm: Bool = false) -> Bool {
-        guard let target: AnyClass = cm ? hmcl(cls) : cls else { return false }
-        guard let om = class_getInstanceMethod(target, orig),
-              let sm = class_getInstanceMethod(target, repl) else { return false }
-        let add = class_addMethod(target, orig, method_getImplementation(sm), method_getTypeEncoding(sm))
+        guard let tgt: AnyClass = cm ? hmcl(cls) : cls else { return false }
+        guard let om = class_getInstanceMethod(tgt, orig),
+              let sm = class_getInstanceMethod(tgt, repl) else { return false }
+        let add = class_addMethod(tgt, orig, method_getImplementation(sm), method_getTypeEncoding(sm))
         if add {
-            class_replaceMethod(target, repl, method_getImplementation(om), method_getTypeEncoding(om))
+            class_replaceMethod(tgt, repl, method_getImplementation(om), method_getTypeEncoding(om))
         } else {
             method_exchangeImplementations(om, sm)
         }
@@ -51,7 +51,7 @@ enum Ut {
     @discardableResult
     static func gd<T>(_ d: T, _ f: () -> T) -> T {
         var r = d
-        _ = sgd_blk { r = f() }
+        _ = gblk { r = f() }
         return r
     }
     static func mp(_ n: Notification.Name) {

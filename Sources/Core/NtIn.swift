@@ -17,7 +17,7 @@ struct NEnt {
     var rsSz: Int = 0
     var rqSz: Int = 0
     var dur: TimeInterval?
-    var error: String?
+    var err: String?
     var fin = false
     var rdf: Int?
     var rdTo: String?
@@ -46,8 +46,8 @@ struct NEnt {
         if p.contains("/api/") || p.hasPrefix("/api") || p.hasPrefix("/v1") || p.hasPrefix("/v2") || m.contains("json") { return "api" }
         return "other"
     }
-    var isErr: Bool { error != nil || (code ?? 0) >= 400 }
-    var title: String {
+    var errd: Bool { err != nil || (code ?? 0) >= 400 }
+    var ttl: String {
         if let g = gql, !g.isEmpty { return g }
         return path.isEmpty ? url : path
     }
@@ -63,7 +63,7 @@ struct NEnt {
     mutating func fail(_ x: Error) {
         let n = x as NSError
         ecod = n.code
-        error = n.code == NSURLErrorCancelled ? "cancelled" : x.localizedDescription
+        err = n.code == NSURLErrorCancelled ? "cancelled" : x.localizedDescription
         let c = NtU.ecat(n)
         ecat = (pin && c == "cancelled") ? "pinning" : c
     }
@@ -98,7 +98,7 @@ struct NEnt {
         }
         if let v = mime { d["mimeType"] = v }
         if let v = dur { d["durationMs"] = Int(v * 1000) }
-        if let v = error { d["error"] = v }
+        if let v = err { d["error"] = v }
         if let v = ecat { d["errorCategory"] = v }
         if let v = ecod { d["errorCode"] = v }
         if let v = dec { d["decompressed"] = ["encoding": v, "decodedSize": dsz] as [String: Any] }
@@ -119,40 +119,6 @@ struct NEnt {
         if let k = NtEx.hv(rsH, "keep-alive") { d["keepAlive"] = k }
         if !cll.isEmpty { d["caller"] = cll }
         return d
-    }
-    func detl() -> String {
-        var s = "\(mtd) \(url)\n"
-        s += "Started: \(Ut.iso(beg))\nCorrelation: \(cid)\n"
-        if let c = code { s += "Status: \(c)\n" }
-        if let d = dur { s += "Duration: \(Int(d * 1000)) ms\n" }
-        if let e = error { s += "Error: \(e) [\(ecat ?? "?")]\n" }
-        if pin { s += "Pinning: blocked by app trust check\n" }
-        if let r = rdf { s += "Redirected from: #\(r)\n" }
-        if let r = rdTo { s += "Redirect to: \(r)\n" }
-        if !tm.isEmpty {
-            s += "\n--- Timing ---\n"
-            for k in tm.keys.sorted() { s += "\(k): \(tm[k]!)\n" }
-        }
-        if !tls.isEmpty {
-            s += "\n--- TLS ---\n"
-            for k in tls.keys.sorted() { s += "\(k): \(tls[k]!)\n" }
-        }
-        s += "\n--- Request Headers ---\n"
-        for k in rqH.keys.sorted() { s += "\(k): \(rqH[k]!)\n" }
-        if let b = rqB { s += "\n--- Request Body ---\n\(NtU.pty(b, NtEx.hv(rqH, "content-type")) ?? b)\n" }
-        s += "\n--- Response Headers ---\n"
-        for k in rsH.keys.sorted() { s += "\(k): \(rsH[k]!)\n" }
-        if let b = rsB { s += "\n--- Response Body (\(rsSz) bytes\(dec.map { ", decoded from " + $0 } ?? "")) ---\n\(NtU.pty(b, mime) ?? b)\n" }
-        if !chn.isEmpty {
-            s += "\n--- Redirect Chain ---\n"
-            for (i, h) in chn.enumerated() { s += "#\(i) \(h["method"] ?? "") \(h["url"] ?? "") -> \(h["status"] ?? "-")\n" }
-        }
-        if !ws.isEmpty {
-            s += "\n--- WebSocket Messages ---\n"
-            for m in ws { s += "\(m["dir"] ?? "") \(m["type"] ?? "") \(m["data"] ?? "")\n" }
-        }
-        if !cll.isEmpty { s += "\n--- Caller ---\n" + cll.joined(separator: "\n") + "\n" }
-        return s
     }
     func har(hop: Int? = nil) -> [String: Any] {
         func nv(_ h: [String: String]) -> [[String: String]] { h.keys.sorted().map { ["name": $0, "value": h[$0] ?? ""] } }
@@ -218,7 +184,7 @@ struct NEnt {
         if !ws.isEmpty { e["_webSocketMessages"] = ws }
         if let g = NtEx.grpc(self) { e["_grpc"] = g }
         if !cll.isEmpty { e["_caller"] = cll }
-        if let er = error { e["_error"] = er; e["_errorCategory"] = ecat ?? "other" }
+        if let er = err { e["_error"] = er; e["_errorCategory"] = ecat ?? "other" }
         if pin { e["_pinningBlocked"] = true }
         return e
     }
@@ -293,7 +259,7 @@ final class NLog {
             return [
                 "host": k, "count": v.count,
                 "bytes": v.reduce(0) { $0 + $1.rsSz },
-                "errors": v.filter { $0.error != nil || ($0.code ?? 0) >= 400 }.count,
+                "errors": v.filter { $0.err != nil || ($0.code ?? 0) >= 400 }.count,
                 "avgMs": durs.isEmpty ? 0 : Int(durs.reduce(0, +) / Double(durs.count) * 1000),
                 "ids": v.map { $0.id }
             ] as [String: Any]
@@ -769,7 +735,7 @@ final class NPrt: URLProtocol, URLSessionDataDelegate {
         tsk = nil
         ses = nil
     }
-    private func wrap(_ rsp: URLResponse?, error: Error?, loc: String? = nil) {
+    private func wrap(_ rsp: URLResponse?, err: Error?, loc: String? = nil) {
         let http = rsp as? HTTPURLResponse
         let data = rcv
         let stt = self.stt
@@ -787,13 +753,13 @@ final class NPrt: URLProtocol, URLSessionDataDelegate {
             e.sb(data)
             e.rdTo = loc
             e.mime = rsp?.mimeType
-            if let err = error { e.fail(err) }
+            if let err = err { e.fail(err) }
         }
         if DyRc.sh.isr, let e = NLog.sh.ent(eId) {
             DyRc.sh.rec("network", [
                 "id": e.id, "correlationId": e.cid, "method": e.mtd, "url": e.url, "host": e.host,
                 "status": e.code ?? 0, "durationMs": Int((e.dur ?? 0) * 1000),
-                "ttfbMs": e.tm["ttfbMs"] ?? 0, "bytes": e.rsSz, "error": e.error ?? "",
+                "ttfbMs": e.tm["ttfbMs"] ?? 0, "bytes": e.rsSz, "error": e.err ?? "",
                 "redirectedFrom": e.rdf ?? 0
             ])
         }
@@ -814,7 +780,7 @@ final class NPrt: URLProtocol, URLSessionDataDelegate {
     func urlSession(_ s: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
                     newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
         rdr = true
-        wrap(response, error: nil, loc: request.url?.absoluteString)
+        wrap(response, err: nil, loc: request.url?.absoluteString)
         guard let mr = (request as NSURLRequest).mutableCopy() as? NSMutableURLRequest else {
             completionHandler(nil)
             return
@@ -835,7 +801,7 @@ final class NPrt: URLProtocol, URLSessionDataDelegate {
     }
     func urlSession(_ s: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
         if rdr { return }
-        wrap(task.response, error: error)
+        wrap(task.response, err: error)
         if let e = error as NSError?, e.code == NSURLErrorCancelled { return }
         if let e = error { client?.urlProtocol(self, didFailWithError: e) }
         else { client?.urlProtocolDidFinishLoading(self) }

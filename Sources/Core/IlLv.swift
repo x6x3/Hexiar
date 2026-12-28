@@ -61,9 +61,9 @@ final class IlLv {
     private let bf = UnsafeMutableRawPointer.allocate(byteCount: 16384, alignment: 16)
     func die() {
         on = false
-        tm?.cancel(); tm = nil
-        fm?.cancel(); fm = nil
-        fw?.cancel(); fw = nil
+        tm?.setEventHandler {}; tm?.cancel(); tm = nil
+        fm?.setEventHandler {}; fm?.cancel(); fm = nil
+        fw?.setEventHandler {}; fw?.cancel(); fw = nil
         wr?.fsh()
         IlLc.sh.fin()
     }
@@ -112,7 +112,8 @@ final class IlLv {
         fi = 0
     }
     func syn() { wr?.syn() }
-    private func pul() {
+    private func pux() {
+        guard on else { return }
         wr?.fsh()
         fc += 1
         if fc % 40 == 0 { liv() }
@@ -233,7 +234,7 @@ final class IlLv {
         for (i, e) in o.pl.enumerated() { if let v = o.lv[e.k] { o.lw[i] = IlLv.raw(e.t, v) } }
         if o.pl.isEmpty { return }
         o.lo = o.pl.map { $0.o }.min() ?? 0
-        let mx = o.pl.max(by: { $0.o < $1.o })!
+        guard let mx = o.pl.max(by: { $0.o < $1.o }) else { return }
         o.sp = mx.o + (mx.t == 3 ? 8 : 4) - o.lo
     }
     private static func raw(_ t: UInt8, _ s: String) -> UInt32 {
@@ -244,8 +245,14 @@ final class IlLv {
         }
     }
     private func tic() {
+        autoreleasepool { tcx() }
+    }
+    private func pul() {
+        autoreleasepool { pux() }
+    }
+    private func tcx() {
         guard on else { return }
-        tk += 1
+        tk = (tk &+ 1) & 0x3FFF_FFFF
         lk.lock()
         let n = nw
         nw = nil
@@ -273,7 +280,7 @@ final class IlLv {
             if idx >= tot { idx = 0 }
             cnt += 1
             if o.dd >= 6 { dead = true; continue }
-            o.tk += 1
+            o.tk = (o.tk &+ 1) & 0x3FFF_FFFF
             if o.pl.isEmpty || o.tk % (lgt ? 200 : 100) == 0 {
                 bld(o, el)
                 if o.pl.isEmpty || o.dd >= 6 { continue }
@@ -281,7 +288,8 @@ final class IlLv {
             if o.sp <= 0 || o.sp > 16384 { continue }
             if !rdb(o.a, o.lo, o.sp, bf) { o.dd += 1; continue }
             o.dd = 0
-            for i in 0..<o.pl.count {
+            let nn = min(o.pl.count, o.lw.count, o.fl.count, o.hz.count)
+            for i in 0..<nn {
                 let e = o.pl[i]
                 if o.fl[i] > wl && (o.tk + i) % 5 != 0 { continue }
                 let b = e.o - o.lo
@@ -290,14 +298,14 @@ final class IlLv {
                 if e.t == 2 { w &= 255 }
                 let pw = o.lw[i]
                 if w == pw {
-                    o.fl[i] += 1
+                    o.fl[i] = min(o.fl[i] &+ 1, 1_000_000)
                     if o.hz[i] > 0 && o.fl[i] > 2 { o.hz[i] = 0 }
                     continue
                 }
                 let stk = o.fl[i] <= 1
                 o.fl[i] = 0
                 o.lw[i] = w
-                o.hz[i] = stk ? min(255, o.hz[i] + 1) : 0
+                o.hz[i] = stk ? (o.hz[i] >= 255 ? 255 : o.hz[i] &+ 1) : 0
                 let ty: String
                 switch e.t {
                 case 0: ty = "System.Single"
@@ -363,9 +371,9 @@ final class IlLv {
     func stp() -> [String: Any] {
         guard on else { return [:] }
         on = false
-        tm?.cancel(); tm = nil
-        fm?.cancel(); fm = nil
-        fw?.cancel(); fw = nil
+        tm?.setEventHandler {}; tm?.cancel(); tm = nil
+        fm?.setEventHandler {}; fm?.cancel(); fm = nil
+        fw?.setEventHandler {}; fw?.cancel(); fw = nil
         q.sync {}
         wr?.end()
         let du = Date().timeIntervalSince(t0)
