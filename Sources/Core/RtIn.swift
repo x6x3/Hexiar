@@ -369,6 +369,7 @@ enum Rndr {
         return jraw(obj)
     }
     private static func jraw(_ obj: Any) -> String {
+        let obj = JSONSerialization.isValidJSONObject(obj) ? obj : Aut.sh.san(obj)
         guard JSONSerialization.isValidJSONObject(obj),
               let data = try? JSONSerialization.data(withJSONObject: obj, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]),
               let s = String(data: data, encoding: .utf8) else { return "\(obj)" }

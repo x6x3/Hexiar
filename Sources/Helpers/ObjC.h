@@ -15,7 +15,7 @@
 #import <sys/utsname.h>
 #import <sys/sysctl.h>
 #import <unistd.h>
-#import <Foundation/Foundation.h>
+#import <UIKit/UIKit.h>
 static inline BOOL hsfn(const char * _Nonnull n) {
     if (!n || n[0] == '\0') return NO;
     if (strstr(n, "Dealloc")) return NO;
@@ -139,6 +139,9 @@ static inline NSArray * _Nonnull hicl(const char * _Nonnull path) {
     }
     if (l) free(l);
     return out;
+}
+static inline NSArray * _Nonnull htg(UIControl * _Nonnull c) {
+    @try { return c.allTargets.allObjects ?: @[]; } @catch (NSException *e) { return @[]; }
 }
 static inline NSSet * _Nonnull hcnm(void) {
     NSMutableSet *out = [NSMutableSet set];

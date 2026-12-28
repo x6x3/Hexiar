@@ -187,12 +187,12 @@ enum CpSt {
         }
         if let ct = v as? UIControl {
             var ac = [[String: Any]]()
-            for t in ct.allTargets.prefix(8) {
+            for t in htg(ct).prefix(8) {
                 let o = t as AnyObject
                 let tc: AnyClass = object_getClass(o) ?? type(of: o)
                 let tn = String(cString: class_getName(tc))
                 for ev in [UIControl.Event.touchDown, .touchUpInside, .valueChanged, .editingChanged, .primaryActionTriggered, .touchUpOutside, .editingDidEnd] {
-                    for a in ct.actions(forTarget: t, forControlEvent: ev) ?? [] {
+                    for a in ct.actions(forTarget: o is NSNull ? nil : t, forControlEvent: ev) ?? [] {
                         var e: [String: Any] = ["target": tn, "sel": a, "event": ev.rawValue]
                         let m = imp(tc, NSSelectorFromString(a))
                         if !m.isEmpty { e["imp"] = m }
@@ -237,6 +237,7 @@ enum CpSt {
         guard let c = c else { return "" }
         var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
         c.getRed(&r, green: &g, blue: &b, alpha: &a)
+        guard (r + g + b + a).isFinite else { return "" }
         return String(format: "#%02X%02X%02X%02X", Int(r * 255), Int(g * 255), Int(b * 255), Int(a * 255))
     }
     private static func offs(_ p: UnsafeRawPointer?) -> [String: Any] {
