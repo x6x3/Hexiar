@@ -21,8 +21,7 @@ Works with Objective-C, Swift, C++, Unity, React Native, Flutter, Xamarin and Co
 
 Add `https://x6x3.github.io/repo/` to Sileo or Zebra and install **Hexiar**.
 
-Or download it from [Releases](https://github.com/x6x3/Hexiar/releases/latest): `arm` is rootful, `arm64` is rootless, `arm64e` is RootHide. Use `Hexiar.dylib` to put it inside an app yourself, then sign the app again.
-
+Or download it from [Releases](https://github.com/x6x3/Hexiar/releases/latest): `arm` is rootful, `arm64` is rootless, `arm64e` is RootHide. Use `Hexiar.dylib` to inject inside The iPA.
 ## Build
 
 Needs Xcode, `ldid` and `dpkg`.
