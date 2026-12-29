@@ -1,7 +1,8 @@
 # Hexiar
 
-Dumper And Debug Tool For Dynamic Analysis On IOS
-For jailbroken iPhones on iOS 15 or later.
+Dumper And Debug Tool For Dynamic Analysis On iOS.
+
+For Jailbroken/Jailed Devices On iOS 15+
 
 Hold three fingers in any app, then tap the button. Hold again to hide it.
 
