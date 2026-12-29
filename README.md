@@ -1,13 +1,14 @@
 # Hexiar
 
-See inside an iPhone app while it runs. For jailbroken iPhones on iOS 15 or later.
+Dumper And Debug Tool For Dynamic Analysis On IOS
+For jailbroken iPhones on iOS 15 or later.
 
 Hold three fingers in any app, then tap the button. Hold again to hide it.
 
 - **Dump**: classes, methods and offsets, as text or JSON.
 - **Unity**: classes, fields and live objects.
 - **Record**: calls, touches, screens and requests, in one zip.
-- **Network**: requests and answers. Copy as cURL.
+- **Network**: requests and Responses. Copy as cURL.
 - **FLEX**: tap anything on screen to dump it.
 - **Capture**: the current screen as JSON.
 - **Memory**: find a value, then edit or lock it.
